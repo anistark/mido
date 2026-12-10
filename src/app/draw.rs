@@ -11,6 +11,7 @@ use ratatui_image::sliced::{SignedPosition, SlicedImage};
 
 use super::editing::Prompt;
 use super::keys::{self, Action};
+use super::outline::{Route, Row};
 use super::{App, Focus, Mode, Panel};
 use crate::markdown::Document;
 use crate::render::layout::{footnote_label, layout};
@@ -148,6 +149,8 @@ impl App {
             let row = self.active_heading().and_then(|h| self.outline.row_for(h));
             self.outline.list.select(row);
         }
+        let active = self.active_heading();
+        self.outline.set_active(active);
         self.content_origin = (x, area.y);
         self.content_cols = content_width as u16;
         if self.layout.lines.is_empty() {
@@ -676,35 +679,74 @@ impl App {
     fn panel_item(
         &self,
         list_width: u16,
-        prefix: &str,
+        row: &Row,
         marker: &str,
         marker_style: Style,
         label: &str,
         label_style: Style,
     ) -> (ListItem<'static>, usize) {
-        let lines = wrap_label(label, label_width(list_width, prefix, marker));
-        let continuation = self.continuation_prefix(prefix);
+        let lines = wrap_label(label, label_width(list_width, &row.prefix, marker));
+        let continuation = self.continuation_prefix(&row.prefix);
+        let below = match row.route {
+            Route::Stop => Route::Off,
+            route => route,
+        };
+        let (drop, drop_style) = if row.has_children && !row.collapsed {
+            let style = if row.leads {
+                self.theme.accent()
+            } else {
+                self.theme.faint()
+            };
+            (self.theme.glyphs.pipe, style)
+        } else {
+            ("  ", Style::new())
+        };
         let text: Vec<Line<'static>> = lines
             .iter()
             .enumerate()
             .map(|(i, line)| {
-                if i == 0 {
-                    Line::from(vec![
-                        Span::styled(prefix.to_string(), self.theme.muted()),
-                        Span::styled(marker.to_string(), marker_style),
-                        Span::styled(line.clone(), label_style),
-                    ])
+                let mut spans = if i == 0 {
+                    let mut spans = self.guides(&row.prefix, row.route);
+                    spans.push(Span::styled(marker.to_string(), marker_style));
+                    spans
                 } else {
-                    Line::from(vec![
-                        Span::styled(continuation.clone(), self.theme.muted()),
-                        Span::raw("  "),
-                        Span::styled(line.clone(), label_style),
-                    ])
-                }
+                    let mut spans = self.guides(&continuation, below);
+                    spans.push(Span::styled(drop, drop_style));
+                    spans
+                };
+                spans.push(Span::styled(line.clone(), label_style));
+                Line::from(spans)
             })
             .collect();
         let height = text.len().max(1);
         (ListItem::new(Text::from(text)), height)
+    }
+
+    /// The connectors before a row, with the part the route runs along in the accent color.
+    fn guides(&self, prefix: &str, route: Route) -> Vec<Span<'static>> {
+        let quiet = self.theme.faint();
+        let lit = self.theme.accent();
+        let chars: Vec<char> = prefix.chars().collect();
+        let cells = chars.chunks(2).count();
+        chars
+            .chunks(2)
+            .enumerate()
+            .flat_map(|(i, cell)| {
+                let last = i + 1 == cells;
+                let (head, tail) = match route {
+                    Route::Stop if last => (lit, lit),
+                    Route::Through(depth) if depth == i + 1 => {
+                        (lit, if last { quiet } else { lit })
+                    }
+                    _ => (quiet, quiet),
+                };
+                let (first, rest) = cell.split_at(1);
+                [
+                    Span::styled(first.iter().collect::<String>(), head),
+                    Span::styled(rest.iter().collect::<String>(), tail),
+                ]
+            })
+            .collect()
     }
 
     fn draw_panel_list(
@@ -738,21 +780,29 @@ impl App {
             );
             return;
         }
+        let active = self.outline.active;
         let (items, heights): (Vec<ListItem>, Vec<usize>) = self
             .outline
             .rows
             .iter()
             .map(|row| {
                 let heading = &self.layout.headings[row.index];
-                let marker_style = if row.collapsed {
-                    Style::new().fg(self.theme.accent)
-                } else {
-                    self.theme.muted()
+                let glyphs = &self.theme.glyphs;
+                let passed = active.is_some_and(|a| row.index <= a);
+                let marker = match (row.collapsed, passed) {
+                    (true, _) => row.marker,
+                    (false, true) => glyphs.station,
+                    (false, false) => glyphs.station_ahead,
+                };
+                let marker_style = match (row.route, passed) {
+                    (Route::Stop, _) => self.theme.accent(),
+                    (_, true) => self.theme.muted(),
+                    (_, false) => self.theme.faint(),
                 };
                 self.panel_item(
                     list_area.width,
-                    &row.prefix,
-                    row.marker,
+                    row,
+                    marker,
                     marker_style,
                     &heading.text,
                     self.theme.heading_text(heading.level),
@@ -812,28 +862,32 @@ impl App {
                     (true, true) => glyphs.folder_closed,
                 };
                 let label = format!("{icon}{name}");
-                let style = if current == Some(row.index) {
+                let is_current = current == Some(row.index);
+                let opened = self.opened.contains(&entry.path);
+                let style = if is_current {
                     Style::new()
                         .fg(self.theme.accent)
                         .add_modifier(Modifier::BOLD)
                 } else if entry.is_dir {
                     self.theme.muted().add_modifier(Modifier::BOLD)
+                } else if opened {
+                    self.theme.muted()
                 } else {
                     self.theme.text()
                 };
-                let marker_style = if row.collapsed {
-                    Style::new().fg(self.theme.accent)
-                } else {
-                    self.theme.muted()
+                let marker = match (entry.is_dir, opened) {
+                    (true, _) => row.marker,
+                    (false, true) => glyphs.station,
+                    (false, false) => glyphs.station_ahead,
                 };
-                self.panel_item(
-                    list_area.width,
-                    &row.prefix,
-                    row.marker,
-                    marker_style,
-                    &label,
-                    style,
-                )
+                let marker_style = if row.route == Route::Stop {
+                    self.theme.accent()
+                } else if entry.is_dir || opened {
+                    self.theme.muted()
+                } else {
+                    self.theme.faint()
+                };
+                self.panel_item(list_area.width, row, marker, marker_style, &label, style)
             })
             .unzip();
         self.files.heights = heights;

@@ -149,6 +149,8 @@ struct Panel {
     heights: Vec<usize>,
     hide_root: bool,
     glyphs: Glyphs,
+    /// The node the route leads to: the open file or the section being read.
+    active: Option<usize>,
 }
 
 impl Panel {
@@ -163,6 +165,14 @@ impl Panel {
             heights: Vec::new(),
             hide_root,
             glyphs,
+            active: None,
+        }
+    }
+
+    fn set_active(&mut self, active: Option<usize>) {
+        if self.active != active {
+            self.active = active;
+            self.refresh();
         }
     }
 
@@ -173,7 +183,7 @@ impl Panel {
     }
 
     fn refresh(&mut self) {
-        self.rows = self.tree.rows(&self.collapsed, &self.glyphs);
+        self.rows = self.tree.rows(&self.collapsed, &self.glyphs, self.active);
         if self.hide_root {
             self.rows.retain(|r| r.index != 0);
         }
@@ -291,6 +301,8 @@ pub struct App {
     clipboard: Option<String>,
     yanked: Option<(usize, usize)>,
     positions: Option<Positions>,
+    /// Files in the folder that have been opened, by their path under its root.
+    opened: HashSet<PathBuf>,
     pending_source: Option<usize>,
     line_starts: Vec<usize>,
     split: bool,
@@ -383,6 +395,7 @@ impl App {
             clipboard: None,
             yanked: None,
             positions: None,
+            opened: HashSet::new(),
             pending_source: None,
             line_starts: preview::line_starts(text),
             split: false,
@@ -430,6 +443,18 @@ impl App {
 
     /// Keeps where each file was left in `positions`, and opens the current file there.
     pub fn remember_positions(&mut self, positions: Positions) {
+        if let Some(root) = self
+            .project
+            .as_ref()
+            .and_then(|p| p.root.canonicalize().ok())
+        {
+            self.opened.extend(
+                positions
+                    .files()
+                    .filter_map(|file| file.strip_prefix(&root).ok())
+                    .map(Path::to_path_buf),
+            );
+        }
         self.positions = Some(positions);
         if let Some(file) = self.file.clone() {
             self.resume(&file);
@@ -787,6 +812,10 @@ impl App {
                 .and_then(|rel| project.index_of(rel)),
             _ => None,
         };
+        if let (Some(project), Some(i)) = (&self.project, index) {
+            self.opened.insert(project.entries[i].path.clone());
+        }
+        self.files.set_active(index);
         let row = index.and_then(|i| self.files.row_for(i));
         self.files.list.select(row);
     }
@@ -1221,7 +1250,7 @@ impl App {
         self.link = None;
         let tree = outline::Tree::new(&self.layout.headings);
         self.outline_widest = tree
-            .rows(&HashSet::new(), &self.theme.glyphs)
+            .rows(&HashSet::new(), &self.theme.glyphs, None)
             .iter()
             .map(|r| width(&r.prefix) + 2 + width(&self.layout.headings[r.index].text))
             .max()

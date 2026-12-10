@@ -302,7 +302,7 @@ fn project_mode_shows_files_and_opens_them() {
         "the root is the title, not a row:\n{folded}"
     );
     assert!(
-        has_files(&folded) && folded.contains("└   README.md"),
+        has_files(&folded) && folded.contains("╰─● README.md"),
         "{folded}"
     );
     press(&mut app, KeyCode::Char(' '));

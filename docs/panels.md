@@ -10,9 +10,13 @@ order: 4
 
 Two panels sit beside the document: a files sidebar on the left in folder mode, and an outline of the headings at the top right. Both are trees, fold the same way and share the same keys.
 
+Both are drawn as a line map. Every row is a station on a line, and the route from the top of the tree to where you are is drawn in the accent color, with the rest of the lines kept faint. A filled station `●` is something you have read and a hollow one `○` is something you have not. Without color the route is not shown, and the stations still tell the two apart.
+
 ## Files sidebar
 
-Open a folder and its Markdown files appear in a sidebar headed by the folder's name, with the tree hanging from it. Folders come first, the open file is highlighted, and connectors show the nesting.
+Open a folder and its Markdown files appear in a sidebar headed by the folder's name, with the tree hanging from it. Folders come first, the open file is highlighted, and the route runs from the folder's name down to it.
+
+A file's station fills in once you have opened it, and its name dims. Files from earlier sessions count when mido has a reading position for them, so a file left at its top, or any file with `remember_position = false`, starts hollow again on the next run.
 
 - Files are found with the same rules as ripgrep: `.gitignore` is honoured, even outside a git repository, and hidden files are skipped.
 - The extensions counted as Markdown are `md`, `markdown`, `mdown`, `mkd` and `mdx`.
@@ -27,6 +31,8 @@ Open a folder and its Markdown files appear in a sidebar headed by the folder's 
 The headings of the current document sit in a rounded, tinted card at the top right. The text wraps before it rather than running underneath. The card is as wide as the longest heading, at most 32 columns and a third of the screen, and as tall as its visible rows.
 
 The section that contains the top of the viewport is highlighted, and if that heading is inside a folded section the folded ancestor is highlighted instead. `o` toggles the card.
+
+The stations follow your reading position: filled for the sections at or above your place, hollow for the ones still ahead, and the route runs from the title to the current section. A folded section shows `▸` in place of its station.
 
 ## Folding
 

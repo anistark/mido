@@ -50,6 +50,11 @@ impl Positions {
             .map(|(_, offset)| *offset)
     }
 
+    /// Every file with a remembered position.
+    pub fn files(&self) -> impl Iterator<Item = &Path> {
+        self.entries.iter().map(|(file, _)| file.as_path())
+    }
+
     /// Records where `file` was left. The top of the file is the default, so it is not kept.
     pub fn set(&mut self, file: &Path, offset: usize) {
         let file = key(file);

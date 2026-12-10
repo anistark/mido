@@ -3,6 +3,17 @@ use std::collections::HashSet;
 use crate::render::glyphs::Glyphs;
 use crate::render::layout::Heading;
 
+/// How the route from the top of the tree to the active row meets a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Route {
+    #[default]
+    Off,
+    /// The route runs down through this row at the given depth, on its way to a later row.
+    Through(usize),
+    /// The active row, or one of its ancestors.
+    Stop,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub index: usize,
@@ -10,6 +21,9 @@ pub struct Row {
     pub marker: &'static str,
     pub has_children: bool,
     pub collapsed: bool,
+    pub route: Route,
+    /// The route goes on from this row into its children.
+    pub leads: bool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -69,7 +83,28 @@ impl Tree {
         shown
     }
 
-    pub fn rows(&self, collapsed: &HashSet<usize>, glyphs: &Glyphs) -> Vec<Row> {
+    fn routes(&self, active: Option<usize>) -> Vec<Route> {
+        let mut routes = vec![Route::Off; self.len()];
+        let mut cursor = active.filter(|&a| a < self.len());
+        while let Some(stop) = cursor {
+            routes[stop] = Route::Stop;
+            cursor = self.parent(stop);
+            if let Some(parent) = cursor {
+                for route in &mut routes[parent + 1..stop] {
+                    *route = Route::Through(self.depths[stop]);
+                }
+            }
+        }
+        routes
+    }
+
+    pub fn rows(
+        &self,
+        collapsed: &HashSet<usize>,
+        glyphs: &Glyphs,
+        active: Option<usize>,
+    ) -> Vec<Row> {
+        let routes = self.routes(active);
         (0..self.len())
             .filter(|&i| self.visible_ancestor(i, collapsed) == i)
             .map(|i| {
@@ -100,6 +135,11 @@ impl Tree {
                     marker,
                     has_children,
                     collapsed: is_collapsed,
+                    route: routes[i],
+                    leads: routes[i] == Route::Stop
+                        && active != Some(i)
+                        && has_children
+                        && !is_collapsed,
                 }
             })
             .collect()
@@ -128,7 +168,7 @@ mod tests {
 
     fn render(headings: &[Heading], collapsed: &HashSet<usize>) -> Vec<String> {
         Tree::new(headings)
-            .rows(collapsed, &Glyphs::UNICODE)
+            .rows(collapsed, &Glyphs::UNICODE, None)
             .iter()
             .map(|r| format!("{}{}{}", r.prefix, r.marker, headings[r.index].text))
             .collect()
@@ -151,11 +191,11 @@ mod tests {
             render(&sample(), &HashSet::new()),
             [
                 "▾ Title",
-                "├ ▾ A",
-                "│ ├   A1",
-                "│ └   A2",
-                "└ ▾ B",
-                "  └   B1"
+                "├─▾ A",
+                "│ ├─  A1",
+                "│ ╰─  A2",
+                "╰─▾ B",
+                "  ╰─  B1"
             ]
         );
     }
@@ -165,12 +205,32 @@ mod tests {
         let collapsed = HashSet::from([1]);
         assert_eq!(
             render(&sample(), &collapsed),
-            ["▾ Title", "├ ▸ A", "└ ▾ B", "  └   B1"]
+            ["▾ Title", "├─▸ A", "╰─▾ B", "  ╰─  B1"]
         );
         let tree = Tree::new(&sample());
         assert_eq!(tree.visible_ancestor(2, &collapsed), 1);
         assert_eq!(tree.visible_ancestor(5, &collapsed), 5);
         assert_eq!(render(&sample(), &HashSet::from([0])), ["▸ Title"]);
+    }
+
+    #[test]
+    fn route_runs_from_the_root_to_the_active_row() {
+        let route = |active| -> Vec<Route> {
+            Tree::new(&sample())
+                .rows(&HashSet::new(), &Glyphs::UNICODE, Some(active))
+                .iter()
+                .map(|r| r.route)
+                .collect()
+        };
+        use Route::{Off, Stop, Through};
+        assert_eq!(route(3), [Stop, Stop, Through(2), Stop, Off, Off]);
+        assert_eq!(
+            route(5),
+            [Stop, Through(1), Through(1), Through(1), Stop, Stop]
+        );
+        let rows = Tree::new(&sample()).rows(&HashSet::from([1]), &Glyphs::UNICODE, Some(3));
+        assert_eq!(rows[1].route, Stop);
+        assert!(rows[0].leads && !rows[1].leads);
     }
 
     #[test]
@@ -183,7 +243,7 @@ mod tests {
         ];
         assert_eq!(
             render(&h, &HashSet::new()),
-            ["▾ Intro", "└   Deep", "  Next", "  Root"]
+            ["▾ Intro", "╰─  Deep", "  Next", "  Root"]
         );
         let tree = Tree::new(&h);
         assert_eq!(tree.parent(1), Some(0));

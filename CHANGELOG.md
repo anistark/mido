@@ -17,6 +17,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 ### Changed
 
+- The files sidebar and the outline are drawn as a line map. Branches reach their labels with `├─` and `╰─`, the connectors from the top down to the open file or the current section take the accent color, and the rest are fainter than before. A file shows `●` once it has been opened and `○` until then, with opened names dimmed. A heading shows `●` up to your place and `○` ahead of it, and an open section in the outline shows its station where `▾` used to be.
 - Following a link to a file that is not Markdown, or to a URL other than `http`, `https` or `mailto`, asks before the system opens it. The system opener runs programs, so a link to `setup.command` or `install.bat` used to run it with one `Enter`.
 - A `.mido.toml` that sets something this version cannot use, an unknown setting, a bad value, an unknown key action or a missing theme, skips that setting with a warning in the status bar, or on stderr in print mode, instead of stopping mido. The user config stays strict.
 - A file that is not valid UTF-8 opens with the bad bytes shown as replacement characters and a notice, instead of failing. The editor still refuses it, so no bytes are lost. A file with NUL bytes is refused as binary.
@@ -24,6 +25,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 ### Fixed
 
+- A panel entry that wraps and has children keeps the line down to them, instead of leaving a gap under its marker.
 - A byte order mark at the start of a file no longer hides its first heading or its front matter.
 
 ### Security
