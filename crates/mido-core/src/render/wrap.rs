@@ -107,6 +107,7 @@ pub fn wrap(pieces: &[Piece], width: usize) -> Vec<Wrapped> {
         word: Vec::new(),
         mark: None,
         cur_source: None,
+        seps: 0,
     };
     for piece in pieces {
         match piece {
@@ -173,10 +174,16 @@ struct Wrapper {
     word: Vec<(String, Style, Option<LinkRef>)>,
     mark: Option<usize>,
     cur_source: Option<usize>,
+    /// How many spans at the end of the line are spaces between words. They
+    /// go when the line ends, whatever band they sit on.
+    seps: usize,
 }
 
 impl Wrapper {
     fn flush(&mut self) {
+        let keep = self.cur.len() - self.seps.min(self.cur.len());
+        self.cur.truncate(keep);
+        self.seps = 0;
         while self
             .cur
             .last()
@@ -213,6 +220,7 @@ impl Wrapper {
     fn push(&mut self, text: &str, style: Style, link: Option<&LinkRef>) {
         let start = self.cur_width;
         self.cur_width += width(text);
+        self.seps = 0;
         self.cur.push(Span::styled(text.to_string(), style));
         if let Some(link) = link {
             match self.cur_links.last_mut() {
@@ -233,7 +241,9 @@ impl Wrapper {
 
     fn space(&mut self, text: &str, style: Style, link: Option<&LinkRef>) {
         if self.cur_width > 0 {
+            let seps = self.seps;
             self.push(text, style, link);
+            self.seps = seps + 1;
         }
     }
 
@@ -285,6 +295,14 @@ mod tests {
             .iter()
             .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
             .collect()
+    }
+
+    #[test]
+    fn the_space_a_line_breaks_at_goes_even_on_a_band() {
+        let band = crate::render::theme::Theme::dark().table_band();
+        let pieces = [Piece::text("one two three", band)];
+        let lines = wrap(&pieces, 8);
+        assert_eq!(plain(&lines), ["one two", "three"]);
     }
 
     #[test]

@@ -10,7 +10,7 @@ expression: view
 "                                                                                               |  |-o Install        | #"
 "  A terminal Markdown reader that renders documents the way a good reader app does: real       |  |-o Use            | #"
 "  heading hierarchy, a comfortable line measure, syntax-highlighted code, and tables that      |  |-o Keys           | |"
-"  line up. Built in Rust on ratatui (https://ratatui.rs).                                      |  `-o What renders   | |"
+"  line up. Built in Rust on  ratatui>  (https://ratatui.rs).                                   |  `-o What renders   | |"
 "                                                                                               |                     | |"
 "                                                                                               +---------------------+ |"
 "  Install                                                                                                              |"

@@ -64,6 +64,7 @@ accent = "rose"
 ```
 
 - `schema` is `1`. A future format change bumps it, and mido says so instead of misreading the file.
+- `link_bg` is newer than the other tokens. A theme that stands alone and leaves it out takes the color of its `label_bg` for it.
 - `[palette]` names colors once, and any value in `[colors]` can use a palette name. A palette name wins over an ANSI color name, so a palette `red` means your red.
 - A color is `#rrggbb`, `#rgb`, an ANSI name such as `blue` or `bright-magenta`, a 256-color index such as `208`, or `default` for the terminal's own color.
 - `extends` takes a built-in name or a user theme name. Chains work, and a loop is reported.
@@ -79,9 +80,9 @@ Colors are written in truecolor. On a terminal without truecolor mido maps each 
 
 | Tier | What it uses |
 | --- | --- |
-| `unicode` | The default. Box drawing, bullets `•` `◦` `▪`, bars `▎`, task marks `○` `✓`, fold markers `▾` `▸`, panel stations `●` `○`, the image marker `■`, superscript footnote numbers |
-| `ascii` | Plain ASCII only: tables and frames from `+` and `-`, `-` `*` `+` bullets, `[ ]` and `[x]` tasks, `>` and `v` markers, `*` and `o` stations, `[1]` footnotes, and Mermaid diagrams drawn in ASCII. For fonts without box drawing, serial consoles and logs |
-| `nerd` | The Unicode set plus Nerd Font icons: folder and Markdown file icons in the files panel, an image icon, and GitHub-style icons on alerts. Needs a patched [Nerd Font](https://www.nerdfonts.com) |
+| `unicode` | The default. Box drawing, bullets `•` `◦` `▪`, bars `▎`, task marks `○` `✓`, fold markers `▾` `▸`, panel stations `●` `○`, link caps `▐` `▌` and the link mark `↗`, the image marker `■`, superscript footnote numbers |
+| `ascii` | Plain ASCII only: tables and frames from `+` and `-`, `-` `*` `+` bullets, `[ ]` and `[x]` tasks, `>` and `v` markers, `*` and `o` stations, links on a padded band that ends in `>`, `[1]` footnotes, and Mermaid diagrams drawn in ASCII. For fonts without box drawing, serial consoles and logs |
+| `nerd` | The Unicode set plus Nerd Font icons: folder and Markdown file icons in the files panel, an image icon, GitHub-style icons on alerts, and rounded caps on links. Needs a patched [Nerd Font](https://www.nerdfonts.com) |
 
 ## Fonts
 
@@ -97,7 +98,7 @@ The terminal owns the font, so mido cannot pick one. What it can do is stay insi
 | Fira Code | All but `▸` `▾` `◦`, and `△` in some diagrams | No | Fold markers and second-level bullets come from the fallback font |
 | SF Mono | All but `▪` `◆`, and `△` `►` `◄` `◉` in some diagrams | No | Third-level bullets and the IMPORTANT icon come from the fallback font |
 | Source Code Pro | All but `▪` `▸` `▾` `○` `●` `◦`, and `►` `◄` in diagrams | No | Fold markers, bullets, open tasks and panel stations come from the fallback font. Checked as the Powerline Awesome build |
-| Monaco, Courier New, Andale Mono | Many missing, including rounded corners and heavy rules | No | Old fonts without the newer box drawing. Use `glyphs = "ascii"` |
+| Monaco, Courier New, Andale Mono | Many missing, including rounded corners, heavy rules and the link mark `↗` | No | Old fonts without the newer box drawing. Use `glyphs = "ascii"` |
 
 Iosevka has not been checked yet. Reports for it, or for any other font, are welcome.
 
@@ -137,6 +138,7 @@ Every token a theme sets, in the order `mido-dark.toml` lists them. A theme with
 | `h6` | H6 text |
 | `h1_fg` | Text on the H1 chip and the status chip |
 | `link` | Link text |
+| `link_bg` | The band behind link text |
 | `link_url` | The URL shown after a link |
 | `code_fg` | Inline code text |
 | `code_bg` | Inline code and code block background |

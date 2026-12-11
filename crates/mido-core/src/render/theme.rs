@@ -105,6 +105,7 @@ tokens! {
     h6: "H6 text",
     h1_fg: "Text on the H1 chip and the status chip",
     link: "Link text",
+    link_bg: "The band behind link text",
     link_url: "The URL shown after a link",
     code_fg: "Inline code text",
     code_bg: "Inline code and code block background",
@@ -131,6 +132,10 @@ tokens! {
     label_bg: "Key side of a front matter or badge chip",
     label_value_bg: "Value side of a front matter chip",
 }
+
+/// Tokens newer than schema 1 and the token each borrows from when a theme
+/// written before them leaves it out.
+const FALLBACKS: &[(&str, &str)] = &[("link_bg", "label_bg")];
 
 pub const BUILTIN: &[(&str, &str)] = &[
     ("mido-dark", include_str!("themes/mido-dark.toml")),
@@ -253,6 +258,15 @@ impl Theme {
             set.insert(token.as_str());
         }
         if file.extends.is_none() {
+            for (token, from) in FALLBACKS {
+                if !set.contains(token) && set.contains(from) {
+                    let color = theme.token_mut(from).map(|c| *c);
+                    if let (Some(slot), Some(color)) = (theme.token_mut(token), color) {
+                        *slot = color;
+                        set.insert(token);
+                    }
+                }
+            }
             let missing: Vec<&str> = TOKENS
                 .iter()
                 .map(|(t, _)| *t)
@@ -389,6 +403,25 @@ impl Theme {
         Style::new()
             .fg(self.link)
             .add_modifier(Modifier::UNDERLINED)
+    }
+
+    /// Link text in the reader: on a band, or underlined when there is no
+    /// color to draw a band with.
+    pub fn link_text(&self) -> Style {
+        match self.mode {
+            ColorMode::Mono => self.link(),
+            _ => Style::new().fg(self.link).bg(self.link_bg),
+        }
+    }
+
+    /// An end of the band behind link text. A blank end is part of the band,
+    /// and a drawn one takes the band's color.
+    pub fn link_cap(&self, cap: &str) -> Style {
+        if cap.trim().is_empty() {
+            Style::new().bg(self.link_bg)
+        } else {
+            Style::new().fg(self.link_bg)
+        }
     }
 
     pub fn link_url(&self) -> Style {
@@ -672,6 +705,18 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_written_before_link_bg_borrows_the_label_color() {
+        let (_, text) = BUILTIN.iter().find(|(n, _)| *n == "mido-dark").unwrap();
+        let older: String = text
+            .lines()
+            .filter(|l| !l.starts_with("link_bg"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let theme = Theme::parse("older", &older, &|_| None).unwrap();
+        assert_eq!(theme.link_bg, theme.label_bg);
+    }
+
+    #[test]
     fn theme_errors_name_the_problem() {
         let base = |n: &str| Theme::builtin(n);
         let err = |text: &str| Theme::parse("t", text, &base).unwrap_err().0;
@@ -736,6 +781,7 @@ mod tests {
             ("h1_fg on h1", t.h1_fg, t.h1),
             ("h1_fg on accent", t.h1_fg, t.accent),
             ("link", t.link, t.bg),
+            ("link on link_bg", t.link, t.link_bg),
             ("link_url", t.link_url, t.bg),
             ("code_fg", t.code_fg, t.code_bg),
             ("fg on code_bg", t.fg, t.code_bg),

@@ -68,6 +68,10 @@ pub struct Glyphs {
     /// A row in a panel that has been read, and one that has not.
     pub station: &'static str,
     pub station_ahead: &'static str,
+    /// The two ends of the band behind link text, and the mark that closes it.
+    pub link_open: &'static str,
+    pub link_close: &'static str,
+    pub link_mark: &'static str,
     pub ellipsis: &'static str,
     pub alerts: [&'static str; 5],
     pub superscript: bool,
@@ -117,6 +121,9 @@ impl Glyphs {
         pipe: "│ ",
         station: "● ",
         station_ahead: "○ ",
+        link_open: "▐",
+        link_close: "▌",
+        link_mark: "↗",
         ellipsis: "…",
         alerts: ["●", "◊", "◆", "▲", "■"],
         superscript: true,
@@ -154,6 +161,9 @@ impl Glyphs {
         pipe: "| ",
         station: "* ",
         station_ahead: "o ",
+        link_open: " ",
+        link_close: " ",
+        link_mark: ">",
         ellipsis: "~",
         alerts: ["i", "+", "!", "!", "x"],
         superscript: false,
@@ -176,6 +186,8 @@ impl Glyphs {
         folder_open: "\u{f07c} ",
         folder_closed: "\u{f07b} ",
         file: "\u{e73e} ",
+        link_open: "\u{e0b6}",
+        link_close: "\u{e0b4}",
         ..Self::UNICODE
     };
 

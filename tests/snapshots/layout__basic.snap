@@ -5,8 +5,9 @@ expression: "render(name, 60).join(\"\\n\")"
  Basic document 
 
 A paragraph with emphasis, strong, struck text and
- inline code . It also has a link (https://example.com/docs)
-and an autolink https://example.com, plus a footnote[note].
+ inline code . It also has a ▐link↗▌
+(https://example.com/docs) and an autolink
+▐https://example.com↗▌, plus a footnote[note].
 
 Line one with a hard break
 line two after the break.

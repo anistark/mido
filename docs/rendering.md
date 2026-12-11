@@ -24,7 +24,7 @@ mido parses CommonMark plus the GitHub extensions and draws every element with i
 - Paragraphs wrap at the measure, with one blank line between blocks.
 - *Emphasis*, **strong** and ~~strikethrough~~ use the terminal's italic, bold and crossed-out attributes, and fall back to color where an attribute is missing.
 - `Inline code` sits on a tinted background with a space of padding each side.
-- Links are underlined, with the URL shown dim after the text. Wikilinks like `[[Page]]` are underlined without a URL. In print mode links are OSC 8 hyperlinks as well.
+- Link text is a pill: it sits on a tinted band with a half-block cap at each end and closes with `↗`, as in `▐docs↗▌`. A link that wraps keeps its caps on its first and last word. The URL is shown dim after the pill, except in a [table](#tables) too wide for the screen. Wikilinks like `[[Page]]` are pills without a URL. The selected link takes the accent color. Without color there is no band, so the text is underlined and keeps the `↗`. In print mode links are OSC 8 hyperlinks as well.
 - Emoji shortcodes such as `:tada:` become the emoji, using GitHub's shortcode table.
 - Math in `$..$` is shown as styled source, delimiters included, so nothing is guessed.
 - Footnote markers are superscript digits, and the definitions collect after a rule at the end of the document. Select a marker with `]` and press `Enter` to read the note in a popup.
@@ -114,7 +114,7 @@ The block has to have no language, or `text`, `txt`, `plain`, `plaintext` or `tr
 
 ## Tables
 
-GFM tables are drawn with light box characters, a bold header row on a surface band and a heavy line under it, and a blank row between body rows. Column alignment from the source is honoured, and long cells wrap inside their column instead of pushing the table wider than the screen. When a table does not fit, short columns of 20 cells or less stay on one line and the longer columns share what is left in proportion to their content, so a column of prose gets most of the room.
+GFM tables are drawn with light box characters, a bold header row on a surface band and a heavy line under it, and a blank row between body rows. Column alignment from the source is honoured, and long cells wrap inside their column instead of pushing the table wider than the screen. When a table does not fit, short columns of 20 cells or less stay on one line and the longer columns share what is left in proportion to their content, so a column of prose gets most of the room. A table that does not fit also shows its links without the URL after them, so a column of links is as wide as its link text and the room goes to the columns you read. The links still work: `]` and `Enter` follow them, the status bar shows where the selected one goes, and print mode keeps them as OSC 8 hyperlinks. A link written as a bare URL keeps its text. A word longer than 20 cells, such as that bare URL or a long path, breaks where its column ends instead of holding the column open, and counts for half its length in the share.
 
 ## Rules and raw HTML
 
@@ -171,7 +171,7 @@ A YAML (`---`) or TOML (`+++`) block at the top of a file is kept out of the tex
 | --- | --- |
 | Headings, paragraphs, emphasis, strong, strikethrough | Rendered |
 | Inline code, fenced and indented code, syntax highlighting | Rendered |
-| Links, autolinks, reference links | Rendered, URL shown dim |
+| Links, autolinks, reference links | Rendered as pills, URL shown dim |
 | Wikilinks | Rendered, resolved in the folder |
 | Images | Rendered in Kitty, iTerm2, Sixel and half-block terminals, placeholder in print mode |
 | Badges | Rendered as labels, live values with `--remote-images` |

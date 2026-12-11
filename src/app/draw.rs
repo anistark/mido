@@ -184,8 +184,15 @@ impl App {
             && link.line < self.scroll + self.view_height
         {
             let row = area.y + (link.line - self.scroll) as u16;
+            let glyphs = &self.theme.glyphs;
             for col in link.start..link.end.min(content_width as u16) {
-                buf[(x + col, row)].set_style(self.theme.status_chip());
+                let cell = &mut buf[(x + col, row)];
+                let drawn = [glyphs.link_open, glyphs.link_close].contains(&cell.symbol());
+                if drawn && !cell.symbol().trim().is_empty() {
+                    cell.set_style(self.theme.accent());
+                } else {
+                    cell.set_style(self.theme.status_chip());
+                }
             }
         }
         if self.layout.lines.len() > self.view_height {

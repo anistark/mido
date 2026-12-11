@@ -19,6 +19,10 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 ### Changed
 
+- Link text is drawn as a pill instead of underlined: on a tinted band with a half-block cap at each end and `↗` closing it, as in `▐docs↗▌`. The caps stay on the first and last word when a link wraps, the selected link takes the accent color, `glyphs = "nerd"` rounds the caps and `glyphs = "ascii"` pads the band with spaces and ends it with `>`. Without color the text keeps its underline and gains the mark. A link is three cells wider than before.
+- Themes have a `link_bg` token for the band behind link text. A theme file that stands alone and does not set it uses its `label_bg`.
+- Inline code, badges and links in a table's header row keep their own background instead of taking the header band's.
+- A table too wide for the screen shows its links without the URL after them, so the width goes to the text and not to addresses. The links are still followed with `]` and `Enter` and are still hyperlinks in print mode, and a table that fits keeps its URLs.
 - The files sidebar and the outline are drawn as a line map. Branches reach their labels with `├─` and `╰─`, the connectors from the top down to the open file or the current section take the accent color, and the rest are fainter than before. A file shows `●` once it has been opened and `○` until then, with opened names dimmed. A heading shows `●` up to your place and `○` ahead of it, and an open section in the outline shows its station where `▾` used to be.
 - Following a link to a file that is not Markdown, or to a URL other than `http`, `https` or `mailto`, asks before the system opens it. The system opener runs programs, so a link to `setup.command` or `install.bat` used to run it with one `Enter`.
 - A `.mido.toml` that sets something this version cannot use, an unknown setting, a bad value, an unknown key action or a missing theme, skips that setting with a warning in the status bar, or on stderr in print mode, instead of stopping mido. The user config stays strict.
@@ -27,6 +31,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 ### Fixed
 
+- A table too wide for the screen no longer gives most of its width to a column of links. The URL shown after a link was measured as one word that could not break, so its column kept the whole URL and a column of prose beside it was squeezed to one word a line. A word longer than 20 cells, a bare URL or a long path, now breaks where its column ends and counts for half its length when the columns share the room.
 - A panel entry that wraps and has children keeps the line down to them, instead of leaving a gap under its marker.
 - A byte order mark at the start of a file no longer hides its first heading or its front matter.
 

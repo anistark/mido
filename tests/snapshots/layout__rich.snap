@@ -13,8 +13,8 @@ expression: "render(name, 60).join(\"\\n\")"
 ▎ Warnings carry a yellow one, and the body wraps like any
 ▎ paragraph would when it runs long enough.
 
-See Getting Started and the keys for more, then celebrate 🎉
-with $e = mc^2$ inline.
+See ▐Getting Started↗▌ and ▐the keys↗▌ for more, then
+celebrate 🎉 with $e = mc^2$ inline.
 
 $$
 \int_0^1 x^2 \, dx = \frac{1}{3}

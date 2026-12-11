@@ -138,6 +138,7 @@ pub fn layout_with(doc: &Document, theme: &Theme, width: usize, options: &Option
         tight: false,
         source: None,
         slugger: Slugger::default(),
+        bare_links: false,
     };
     r.front_matter(doc.front_matter.as_ref());
     r.blocks(&doc.blocks);
@@ -241,6 +242,9 @@ struct Renderer<'a> {
     tight: bool,
     source: Option<usize>,
     slugger: Slugger,
+    /// Set while a table too wide for the screen lays out its cells, so a
+    /// link shows its text without the URL after it.
+    bare_links: bool,
 }
 
 impl Renderer<'_> {
@@ -553,6 +557,32 @@ impl Renderer<'_> {
         text
     }
 
+    /// Link text as one pill: a cap, the text on its band, the mark and a cap.
+    /// The caps and the mark hold to the words beside them when a line wraps.
+    fn link_pill(
+        &self,
+        content: &[Inline],
+        style: Style,
+        link: Option<&LinkRef>,
+        out: &mut Vec<Piece>,
+    ) {
+        let glyphs = &self.theme.glyphs;
+        let text = style.patch(self.theme.link_text());
+        let banded = self.theme.mode != ColorMode::Mono;
+        let cap = |glyph: &'static str| {
+            Piece::atomic(glyph, style.patch(self.theme.link_cap(glyph))).with_link(link)
+        };
+        if banded {
+            out.push(cap(glyphs.link_open));
+        }
+        self.push_inlines(content, text, link, out);
+        let mark = text.remove_modifier(Modifier::UNDERLINED);
+        out.push(Piece::atomic(glyphs.link_mark, mark).with_link(link));
+        if banded {
+            out.push(cap(glyphs.link_close));
+        }
+    }
+
     fn inlines(&self, inlines: &[Inline], style: Style) -> Vec<Piece> {
         let mut out = Vec::new();
         self.push_inlines(inlines, style, None, &mut out);
@@ -603,10 +633,15 @@ impl Renderer<'_> {
                         kind: LinkKind::Url,
                     };
                     let target = Some(&target);
-                    self.push_inlines(content, style.patch(self.theme.link()), target, out);
                     let badge_only =
                         sole_image(content).is_some_and(|(_, url)| badge::is_badge(url));
-                    if !url.is_empty() && !badge_only && plain_text(content) != *url {
+                    if badge_only {
+                        self.push_inlines(content, style, target, out);
+                    } else {
+                        self.link_pill(content, style, target, out);
+                    }
+                    let show_url = !self.bare_links && !url.is_empty() && !badge_only;
+                    if show_url && plain_text(content) != *url {
                         out.push(Piece::text(" ", style).with_link(target));
                         out.push(
                             Piece::text(format!("({url})"), self.theme.link_url())
@@ -619,7 +654,7 @@ impl Renderer<'_> {
                         url: target.clone(),
                         kind: LinkKind::Wiki,
                     };
-                    self.push_inlines(content, style.patch(self.theme.link()), Some(&target), out);
+                    self.link_pill(content, style, Some(&target), out);
                 }
                 Inline::Image { alt, url } if badge::is_badge(url) => {
                     let text = self.badge_text(alt, url);
@@ -955,23 +990,38 @@ impl Renderer<'_> {
                 })
                 .collect()
         };
-        let header = to_pieces(self, &table.header, self.theme.table_header());
-        let rows: Vec<Vec<Vec<Piece>>> = table
-            .rows
-            .iter()
-            .map(|r| to_pieces(self, r, self.base))
-            .collect();
-
-        let mut max_w = vec![1usize; ncols];
-        let mut min_w = vec![1usize; ncols];
-        for row in std::iter::once(&header).chain(rows.iter()) {
-            for (c, cell) in row.iter().enumerate() {
-                max_w[c] = max_w[c].max(pieces_width(cell));
-                min_w[c] = min_w[c].max(pieces_min_width(cell));
+        let cells = |r: &Renderer| -> (Vec<Vec<Piece>>, Vec<Vec<Vec<Piece>>>) {
+            let header = to_pieces(r, &table.header, r.theme.table_header());
+            let rows = table
+                .rows
+                .iter()
+                .map(|row| to_pieces(r, row, r.base))
+                .collect();
+            (header, rows)
+        };
+        let measure = |header: &[Vec<Piece>], rows: &[Vec<Vec<Piece>>]| {
+            let mut max_w = vec![1usize; ncols];
+            let mut wish = vec![1usize; ncols];
+            let mut min_w = vec![1usize; ncols];
+            for row in std::iter::once(header).chain(rows.iter().map(Vec::as_slice)) {
+                for (c, cell) in row.iter().enumerate() {
+                    max_w[c] = max_w[c].max(pieces_width(cell));
+                    wish[c] = wish[c].max(pieces_wish_width(cell));
+                    min_w[c] = min_w[c].max(pieces_min_width(cell));
+                }
             }
-        }
+            (max_w, wish, min_w)
+        };
         let inner = self.avail().saturating_sub(3 * ncols + 1);
-        let widths = column_widths(&max_w, &min_w, inner);
+        let (mut header, mut rows) = cells(self);
+        let (mut max_w, mut wish, mut min_w) = measure(&header, &rows);
+        if max_w.iter().sum::<usize>() > inner {
+            self.bare_links = true;
+            (header, rows) = cells(self);
+            (max_w, wish, min_w) = measure(&header, &rows);
+            self.bare_links = false;
+        }
+        let widths = column_widths(&max_w, &wish, &min_w, inner);
 
         let border = self.theme.table_border();
         let rule = |l: &str, fill: &str, m: &str, r: &str| -> Vec<Span<'static>> {
@@ -1058,7 +1108,7 @@ impl Renderer<'_> {
                 col += 1;
             }
             if let Some(band) = band {
-                for span in spans.iter_mut() {
+                for span in spans.iter_mut().filter(|s| s.style.bg.is_none()) {
                     span.style = span.style.patch(band);
                 }
             }
@@ -1126,12 +1176,17 @@ impl Renderer<'_> {
 
 /// Fits columns into `inner` cells the way a browser lays out a table,
 /// except that a column no wider than `SHORT_COLUMN` keeps its cells on one
-/// line while the other columns still get their longest word.
-fn column_widths(max_w: &[usize], min_w: &[usize], inner: usize) -> Vec<usize> {
+/// line while the other columns still get their longest word, and that the
+/// columns grow toward `wish` before any grows toward its full `max_w`.
+fn column_widths(max_w: &[usize], wish: &[usize], min_w: &[usize], inner: usize) -> Vec<usize> {
     let ncols = max_w.len();
     if max_w.iter().sum::<usize>() <= inner {
         return max_w.to_vec();
     }
+    let grow = |widths: &mut [usize], cols: &[usize], spare: usize| {
+        let left = share(widths, wish, cols, spare);
+        share(widths, max_w, cols, left);
+    };
     let short: Vec<bool> = max_w.iter().map(|&w| w <= SHORT_COLUMN).collect();
     let floor = |c: usize| if short[c] { max_w[c] } else { min_w[c] };
     let all: Vec<usize> = (0..ncols).collect();
@@ -1142,12 +1197,12 @@ fn column_widths(max_w: &[usize], min_w: &[usize], inner: usize) -> Vec<usize> {
         for (c, w) in widths.iter_mut().enumerate() {
             *w = floor(c);
         }
-        share(&mut widths, max_w, &rest, inner - pinned);
+        grow(&mut widths, &rest, inner - pinned);
         return widths;
     }
     let least = min_w.iter().sum::<usize>();
     if least <= inner {
-        share(&mut widths, max_w, &all, inner - least);
+        grow(&mut widths, &all, inner - least);
         return widths;
     }
     let mut excess = least - inner;
@@ -1167,13 +1222,15 @@ fn column_widths(max_w: &[usize], min_w: &[usize], inner: usize) -> Vec<usize> {
 }
 
 /// Hands `spare` cells to `cols` in proportion to how far each is below its
-/// `max_w`, the way a browser grows auto-sized columns.
-fn share(widths: &mut [usize], max_w: &[usize], cols: &[usize], spare: usize) {
-    let room = |c: usize, widths: &[usize]| max_w[c].saturating_sub(widths[c]);
+/// `goal`, the way a browser grows auto-sized columns, and returns the cells
+/// no column had room for.
+fn share(widths: &mut [usize], goal: &[usize], cols: &[usize], spare: usize) -> usize {
+    let room = |c: usize, widths: &[usize]| goal[c].saturating_sub(widths[c]);
     let total: usize = cols.iter().map(|&c| room(c, widths)).sum();
     if total == 0 {
-        return;
+        return spare;
     }
+    let left = spare.saturating_sub(total);
     let spare = spare.min(total);
     let mut given = 0;
     let mut remainders = Vec::with_capacity(cols.len());
@@ -1187,6 +1244,7 @@ fn share(widths: &mut [usize], max_w: &[usize], cols: &[usize], spare: usize) {
     for &(_, c) in remainders.iter().take(spare - given) {
         widths[c] += 1;
     }
+    left
 }
 
 fn pieces_width(pieces: &[Piece]) -> usize {
@@ -1199,18 +1257,58 @@ fn pieces_width(pieces: &[Piece]) -> usize {
         .sum()
 }
 
-fn pieces_min_width(pieces: &[Piece]) -> usize {
-    pieces
+/// What a cell asks for when its table is too wide for the screen. A word too
+/// long for a short column, a URL as a rule, is skimmed and not read, so it
+/// counts for half its length and the prose beside it gets the larger share.
+fn pieces_wish_width(pieces: &[Piece]) -> usize {
+    let long: usize = pieces
         .iter()
         .map(|p| match p {
             Piece::Text {
-                text, atomic: true, ..
-            } => width(text),
-            Piece::Text { text, .. } => text.split(' ').map(width).max().unwrap_or(0),
-            Piece::Break | Piece::Source(_) => 0,
+                text,
+                atomic: false,
+                ..
+            } => text
+                .split(' ')
+                .map(width)
+                .filter(|&w| w > SHORT_COLUMN)
+                .sum(),
+            _ => 0,
         })
-        .max()
-        .unwrap_or(0)
+        .sum();
+    pieces_width(pieces) - long / 2
+}
+
+/// The widest word a cell keeps whole. A word too long for a short column
+/// breaks where the column ends, so it does not hold the column open.
+fn pieces_min_width(pieces: &[Piece]) -> usize {
+    let mut min = 0;
+    let (mut word, mut solid) = (0, 0);
+    let mut end = |word: &mut usize, solid: &mut usize| {
+        min = min.max(if *word <= SHORT_COLUMN { *word } else { *solid });
+        (*word, *solid) = (0, 0);
+    };
+    for piece in pieces {
+        match piece {
+            Piece::Text {
+                text, atomic: true, ..
+            } => {
+                word += width(text);
+                solid = solid.max(width(text));
+            }
+            Piece::Text { text, .. } => {
+                for (i, part) in text.split(' ').enumerate() {
+                    if i > 0 {
+                        end(&mut word, &mut solid);
+                    }
+                    word += width(part);
+                }
+            }
+            Piece::Break | Piece::Source(_) => end(&mut word, &mut solid),
+        }
+    }
+    end(&mut word, &mut solid);
+    min
 }
 
 fn truncate(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
@@ -1256,6 +1354,10 @@ pub fn footnote_label(label: &str, superscript: bool) -> String {
 mod tests {
     use super::{column_widths, footnote_label};
 
+    fn plain_widths(max_w: &[usize], min_w: &[usize], inner: usize) -> Vec<usize> {
+        column_widths(max_w, max_w, min_w, inner)
+    }
+
     #[test]
     fn numeric_footnotes_become_superscripts() {
         assert_eq!(footnote_label("1", true), "¹");
@@ -1266,36 +1368,48 @@ mod tests {
 
     #[test]
     fn columns_that_fit_keep_their_natural_width() {
-        assert_eq!(column_widths(&[10, 30], &[5, 8], 60), [10, 30]);
+        assert_eq!(plain_widths(&[10, 30], &[5, 8], 60), [10, 30]);
     }
 
     #[test]
     fn short_columns_stay_on_one_line_and_the_prose_column_takes_the_rest() {
         assert_eq!(
-            column_widths(&[16, 5, 22, 160], &[16, 5, 22, 33], 87),
+            plain_widths(&[16, 5, 22, 160], &[16, 5, 22, 33], 87),
             [16, 5, 22, 44]
         );
-        assert_eq!(column_widths(&[11, 11, 90], &[6, 5, 18], 50), [11, 11, 28]);
+        assert_eq!(plain_widths(&[11, 11, 90], &[6, 5, 18], 50), [11, 11, 28]);
     }
 
     #[test]
     fn long_columns_grow_in_proportion_to_their_room() {
         assert_eq!(
-            column_widths(&[32, 57, 11, 95], &[9, 12, 6, 18], 87),
+            plain_widths(&[32, 57, 11, 95], &[9, 12, 6, 18], 87),
             [15, 23, 11, 38]
         );
     }
 
     #[test]
     fn short_columns_wrap_before_a_long_one_drops_below_its_longest_word() {
-        assert_eq!(column_widths(&[18, 60], &[4, 30], 40), [6, 34]);
+        assert_eq!(plain_widths(&[18, 60], &[4, 30], 40), [6, 34]);
     }
 
     #[test]
     fn a_table_wider_than_its_words_shrinks_the_long_columns_first() {
         assert_eq!(
-            column_widths(&[18, 5, 22, 160], &[18, 5, 22, 33], 57),
+            plain_widths(&[18, 5, 22, 160], &[18, 5, 22, 33], 57),
             [18, 5, 17, 17]
+        );
+    }
+
+    #[test]
+    fn a_column_of_links_yields_room_to_a_column_of_prose() {
+        assert_eq!(
+            column_widths(&[108, 145], &[108, 83], &[8, 11], 64),
+            [34, 30]
+        );
+        assert_eq!(
+            column_widths(&[10, 145], &[10, 83], &[8, 11], 120),
+            [10, 110]
         );
     }
 }

@@ -6,7 +6,7 @@ use mido::render::glyphs::Glyphs;
 use mido::render::layout::{FrontMatterView, ImageSizes, Options, layout, layout_with};
 use mido::render::theme::{ColorMode, Theme};
 use mido::render::wrap::LinkKind;
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier};
 use unicode_width::UnicodeWidthStr;
 
 fn span<'a>(out: &'a mido::render::layout::Layout, content: &str) -> &'a ratatui::text::Span<'a> {
@@ -263,7 +263,7 @@ fn links_and_anchors_are_indexed() {
         .filter(|(col, _)| (link.start as usize..link.end as usize).contains(col))
         .map(|(_, c)| c)
         .collect();
-    assert!(cols.starts_with("link"), "{cols:?}");
+    assert_eq!(cols, "▐link↗▌");
     assert!(
         out.links.iter().any(|l| l.url == "https://example.com"),
         "autolink indexed"
@@ -303,10 +303,78 @@ fn links_inside_table_cells_are_indexed() {
         .map(|(_, c)| c)
         .collect();
     assert!(
-        text.starts_with("docs"),
+        text.starts_with("▐docs↗▌"),
         "link columns should cover the link text: {text:?} in {row:?}"
     );
     assert!(out.link_at(link.line, link.start).is_some());
+}
+
+#[test]
+fn a_table_that_does_not_fit_shows_its_links_without_their_urls() {
+    let md = "| Run | What ran | Results |\n|---|---|---|\n\
+        | v0.1 | Four models in one harness, snapshot and preview, all eight tasks and three samples of each | \
+        [Leaderboard](https://example.com/userscript-arena/leaderboard/) and \
+        [Explorer](https://example.com/userscript-arena/explorer/?exp=v0.1) |\n";
+    let out = layout(&parse(md), &Theme::dark(), 80);
+    let lines = out.plain_lines();
+    assert!(lines.iter().all(|l| !l.contains("https://")));
+    assert!(lines.iter().any(|l| l.contains("▐Leaderboard↗▌ and")));
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Four models in one harness,"))
+    );
+    assert!(lines.iter().all(|l| l.width() <= 80));
+    let urls: Vec<&str> = out.links.iter().map(|l| l.url.as_str()).collect();
+    assert!(urls.contains(&"https://example.com/userscript-arena/leaderboard/"));
+    assert!(urls.contains(&"https://example.com/userscript-arena/explorer/?exp=v0.1"));
+
+    let fits = "| Name | Where |\n|---|---|\n| mido | the [docs](guide/docs.md) |\n";
+    let lines = layout(&parse(fits), &Theme::dark(), 80).plain_lines();
+    assert!(lines.iter().any(|l| l.contains("▐docs↗▌ (guide/docs.md)")));
+
+    let bare = "| Text | Link |\n|---|---|\n\
+        | Four models in one harness, snapshot and preview, all eight tasks | \
+        <https://example.com/userscript-arena/leaderboard/> |\n";
+    let lines = layout(&parse(bare), &Theme::dark(), 60).plain_lines();
+    assert!(lines.iter().any(|l| l.contains("https://")));
+    assert!(lines.iter().any(|l| l.contains("Four models in one")));
+}
+
+#[test]
+fn link_text_is_a_pill_that_keeps_its_ends_when_it_wraps() {
+    let md = "Read [the getting started guide](start.md) and [[Themes]] first.\n";
+    let out = layout(&parse(md), &Theme::dark(), 24);
+    assert_eq!(
+        out.plain_lines(),
+        [
+            "Read ▐the getting",
+            "started guide↗▌",
+            "(start.md) and ▐Themes↗▌",
+            "first."
+        ]
+    );
+    let band = Theme::dark().link_text().bg;
+    assert!(band.is_some());
+    assert_eq!(span(&out, "the getting").style.bg, band);
+    assert_eq!(span(&out, "▐").style.fg, band);
+    assert_eq!(span(&out, "▐").style.bg, None);
+
+    let mono = Theme::dark().with_mode(ColorMode::Mono);
+    let out = layout(&parse(md), &mono, 80);
+    assert_eq!(
+        out.plain_lines(),
+        ["Read the getting started guide↗ (start.md) and Themes↗ first."]
+    );
+    let text = span(&out, "the getting started guide");
+    assert!(text.style.add_modifier.contains(Modifier::UNDERLINED));
+
+    let ascii = Theme::dark().with_glyphs(Glyphs::ASCII);
+    let lines = layout(&parse(md), &ascii, 80).plain_lines();
+    assert_eq!(
+        lines,
+        ["Read  the getting started guide>  (start.md) and  Themes>  first."]
+    );
 }
 
 #[test]
