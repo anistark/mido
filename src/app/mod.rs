@@ -35,7 +35,7 @@ use crate::render::glyphs::Glyphs;
 use crate::render::layout::{FrontMatterView, Layout, Options, image_urls, layout_with};
 use crate::render::theme::Theme;
 use crate::render::tree as outline;
-use crate::render::wrap::{LinkKind, width};
+use crate::render::wrap::{LinkKind, url_scheme, width};
 use crate::text::{self, Text};
 use editing::{Prompt, Session};
 use images::Images;
@@ -276,6 +276,8 @@ pub struct App {
     outline: Panel,
     outline_widest: usize,
     link: Option<usize>,
+    /// Folders folded shut in the document's directory trees, by source offset.
+    folded: HashSet<usize>,
     back: Vec<Visit>,
     forward: Vec<Visit>,
     pending_anchor: Option<String>,
@@ -370,6 +372,7 @@ impl App {
             files_titles: false,
             outline_widest: 0,
             link: None,
+            folded: HashSet::new(),
             back: Vec::new(),
             forward: Vec::new(),
             pending_anchor: None,
@@ -962,7 +965,58 @@ impl App {
             LinkKind::Url => self.follow(&url),
             LinkKind::Wiki => self.follow_wiki(&url),
             LinkKind::Footnote => self.open_footnote(&url),
+            LinkKind::Fold => self.toggle_fold(index, &url),
         }
+    }
+
+    /// The folder the selected link stands for, when it is one in a directory tree.
+    fn tree_focus(&self) -> Option<usize> {
+        let link = self.layout.links.get(self.link?)?;
+        (link.kind == LinkKind::Fold)
+            .then(|| link.url.parse().ok())
+            .flatten()
+    }
+
+    /// Selects a link, and lays the page out again when that moves a tree's route.
+    fn set_link(&mut self, link: Option<usize>) {
+        let before = self.tree_focus();
+        self.link = link;
+        if self.tree_focus() != before {
+            self.refresh_layout();
+        }
+    }
+
+    fn toggle_fold(&mut self, index: usize, url: &str) {
+        let Ok(at) = url.parse::<usize>() else {
+            return;
+        };
+        self.link = Some(index);
+        if !self.folded.remove(&at) {
+            self.folded.insert(at);
+        }
+        self.refresh_layout();
+    }
+
+    /// Lays the page out again at the same width, keeping the selected link.
+    fn refresh_layout(&mut self) {
+        let width = self.layout_width;
+        if width == 0 {
+            return;
+        }
+        let count = self.layout.links.len();
+        let kept = self.link.and_then(|i| {
+            let link = self.layout.links.get(i)?;
+            Some((i, link.kind, link.url.clone()))
+        });
+        self.layout_width = 0;
+        self.ensure_layout(width);
+        self.link = kept.and_then(|(i, kind, url)| {
+            if self.layout.links.len() == count {
+                return Some(i);
+            }
+            let links = &self.layout.links;
+            links.iter().position(|l| l.kind == kind && l.url == url)
+        });
     }
 
     fn open_footnote(&mut self, label: &str) {
@@ -1047,7 +1101,7 @@ impl App {
             self.navigate(None, Some(anchor.to_string()));
             return;
         }
-        if let Some(scheme) = scheme(url) {
+        if let Some(scheme) = url_scheme(url) {
             if SAFE_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) {
                 self.open_external(url.into());
             } else {
@@ -1121,7 +1175,7 @@ impl App {
                 .rposition(|l| l.line < self.scroll + self.view_height)
                 .unwrap_or(count - 1),
         };
-        self.link = Some(next);
+        self.set_link(Some(next));
         let line = self.layout.links[next].line;
         if line < self.scroll || line >= self.scroll + self.view_height {
             self.scroll_to(line);
@@ -1131,7 +1185,8 @@ impl App {
     /// Copies the selected link's target, or else a code block on screen. Pressing it again
     /// without scrolling moves on to the next block on screen.
     fn yank(&mut self) {
-        if let Some(link) = self.link.and_then(|i| self.layout.links.get(i)) {
+        let selected = self.link.and_then(|i| self.layout.links.get(i));
+        if let Some(link) = selected.filter(|l| l.kind != LinkKind::Fold) {
             let url = link.url.clone();
             self.notice = Some(format!("copied {url}"));
             self.clipboard = Some(url);
@@ -1224,6 +1279,7 @@ impl App {
             front_matter: self.front_matter,
             images: self.images.sizes(&urls, &base),
             badges,
+            ..Options::default()
         };
         if let Some(notice) = self.images.notice.take() {
             self.notice = Some(notice);
@@ -1236,7 +1292,9 @@ impl App {
             return;
         }
         let doc = std::mem::take(&mut self.doc);
-        let options = self.layout_options(&doc);
+        let mut options = self.layout_options(&doc);
+        options.folded = self.folded.clone();
+        options.tree_focus = self.tree_focus();
         let layout = layout_with(&doc, &self.theme, content_width, &options);
         self.doc = doc;
         self.install_layout(layout, content_width);
@@ -1513,7 +1571,7 @@ impl App {
             self.driver = Focus::Content;
         }
         match key.code {
-            KeyCode::Esc if self.link.is_some() => return self.link = None,
+            KeyCode::Esc if self.link.is_some() => return self.set_link(None),
             KeyCode::Esc if !self.query.is_empty() => return self.clear_search(),
             KeyCode::Esc if editing => return self.leave_editor(),
             KeyCode::Esc => return self.quit = true,
@@ -1901,18 +1959,6 @@ impl App {
         }
         self.driver = Focus::Content;
     }
-}
-
-/// The scheme of a URL like `https://…`, `mailto:…` or `tel:…`, and none for a path.
-fn scheme(url: &str) -> Option<&str> {
-    let (scheme, rest) = url.split_once(':')?;
-    let valid = scheme.len() > 1
-        && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
-        && scheme
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
-    let known = rest.starts_with("//") || ["mailto", "tel"].contains(&scheme);
-    (valid && known).then_some(scheme)
 }
 
 fn wiki_key(text: &str) -> String {

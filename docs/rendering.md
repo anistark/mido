@@ -24,7 +24,7 @@ mido parses CommonMark plus the GitHub extensions and draws every element with i
 - Paragraphs wrap at the measure, with one blank line between blocks.
 - *Emphasis*, **strong** and ~~strikethrough~~ use the terminal's italic, bold and crossed-out attributes, and fall back to color where an attribute is missing.
 - `Inline code` sits on a tinted background with a space of padding each side.
-- Link text is a pill: it sits on a tinted band with a half-block cap at each end and closes with `↗`, as in `▐docs↗▌`. A link that wraps keeps its caps on its first and last word. The URL is shown dim after the pill, except in a [table](#tables) too wide for the screen. Wikilinks like `[[Page]]` are pills without a URL. The selected link takes the accent color. Without color there is no band, so the text is underlined and keeps the `↗`. In print mode links are OSC 8 hyperlinks as well.
+- Link text is a pill: it sits on a tinted band with a half-block cap at each end, as in `▐docs▌`. A link that leaves mido for a web address or another app closes with `↗`, as in `▐docs↗▌`, and a link to a file, a heading or a wiki page does not. A link that wraps keeps its caps on its first and last word. The URL is shown dim after the pill, except in a [table](#tables) too wide for the screen. Wikilinks like `[[Page]]` are pills without a URL. The selected link takes the accent color. Without color there is no band, so the text is underlined and keeps the `↗`. In print mode links are OSC 8 hyperlinks as well.
 - Emoji shortcodes such as `:tada:` become the emoji, using GitHub's shortcode table.
 - Math in `$..$` is shown as styled source, delimiters included, so nothing is guessed.
 - Footnote markers are superscript digits, and the definitions collect after a rule at the end of the document. Select a marker with `]` and press `Enter` to read the note in a popup.
@@ -110,11 +110,13 @@ app/
 
 A folder gets a fold marker, `▾` when the tree lists what is inside and `▸` when it does not, and a file gets a `○` station. A name that ends in `/` is a folder, and so is anything with entries under it. Whatever follows a name after two spaces, usually a `# comment`, is kept as a faint note, and the notes line up in one column. The count that `tree` prints last stays as a faint line at the bottom.
 
+A folder with entries under it folds. `]` and `[` stop at each one as they do at links, `Enter` or a click folds it shut or opens it again, and the connectors from the top of the tree down to the selected folder take the accent color, as the sidebar's do for the open file. Folds last until the file changes, and print mode shows every tree open.
+
 The block has to have no language, or `text`, `txt`, `plain`, `plaintext` or `tree`. Trees drawn with box characters (`├──`, `└──`) and with ASCII (`|--`, `+--`, `` `-- ``, `\--`) are both read, with or without a line for the root, and under `glyphs = "ascii"` they are all drawn in ASCII. If any line is not part of a tree, the block stays ordinary code. Copying the block with `y` gives the source as it was written.
 
 ## Tables
 
-GFM tables are drawn with light box characters, a bold header row on a surface band and a heavy line under it, and a blank row between body rows. Column alignment from the source is honoured, and long cells wrap inside their column instead of pushing the table wider than the screen. When a table does not fit, short columns of 20 cells or less stay on one line and the longer columns share what is left in proportion to their content, so a column of prose gets most of the room. A table that does not fit also shows its links without the URL after them, so a column of links is as wide as its link text and the room goes to the columns you read. The links still work: `]` and `Enter` follow them, the status bar shows where the selected one goes, and print mode keeps them as OSC 8 hyperlinks. A link written as a bare URL keeps its text. A word longer than 20 cells, such as that bare URL or a long path, breaks where its column ends instead of holding the column open, and counts for half its length in the share.
+GFM tables are drawn with light box characters, a bold header row on a surface band and a heavy line under it, and a blank row between body rows. Column alignment from the source is honoured, and long cells wrap inside their column instead of pushing the table wider than the screen. When a table does not fit, short columns of 20 cells or less stay on one line and the longer columns share what is left in proportion to their content, so a column of prose gets most of the room. That holds while the longer columns are left about 20 cells each. On a narrower screen the short columns wrap too, and when even the longest words do not fit, the widest column gives up room first. A table that does not fit also shows its links without the URL after them, so a column of links is as wide as its link text and the room goes to the columns you read. The links still work: `]` and `Enter` follow them, the status bar shows where the selected one goes, and print mode keeps them as OSC 8 hyperlinks. A link written as a bare URL keeps its text. A word longer than 20 cells, such as that bare URL or a long path, breaks where its column ends instead of holding the column open, and counts for half its length in the share.
 
 ## Rules and raw HTML
 
@@ -183,7 +185,7 @@ A YAML (`---`) or TOML (`+++`) block at the top of a file is kept out of the tex
 | Footnotes | Rendered, with a popup for the note |
 | Emoji shortcodes | Rendered |
 | Mermaid diagrams | Rendered as text for the supported types, source with a label otherwise |
-| Directory trees in a code block | Rendered like the files sidebar, GitHub shows them as code |
+| Directory trees in a code block | Rendered like the files sidebar and foldable, GitHub shows them as code |
 | Math | Fallback, shown as styled source |
 | Front matter | Rendered as labels, `m` opens the card |
 | Raw HTML | Fallback, shown as faint source |

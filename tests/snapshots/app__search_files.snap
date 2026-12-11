@@ -6,7 +6,7 @@ expression: out
 "                               │                                                                                                            "
 "  ├─▾ guide                    │   Home                                                                                 ╭ Outline ───────╮ █"
 "  │ ├─○ faq.md                 │                                                                                        │                │ █"
-"  │ ╰─○ install.md             │  Welcome to the project. See ▐usage↗▌ (#usage) and the ▐install guide↗▌                │  ● Home        │ █"
+"  │ ╰─○ install.md             │  Welcome to the project. See ▐usage▌ (#usage) and the ▐install guide▌                  │  ● Home        │ █"
 "  ├─○ notes.md                 │  (guide/install.md#steps).                                                             │  ╰─○ Usage     │ █"
 "  ╰─● README.md                │                                                                                        │                │ █"
 "                               │  Filler paragraph.                                                                     ╰────────────────╯ │"

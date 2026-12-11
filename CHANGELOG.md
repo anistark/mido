@@ -7,6 +7,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 ### Added
 
 - A directory tree pasted into a code block is drawn like the files sidebar: the same connectors, `▾` on a folder whose contents are listed and `▸` on one whose are not, `○` on a file, and trailing comments as faint notes in one column. Box-drawing and ASCII trees are both read, and `glyphs = "ascii"` draws them in ASCII. The block needs no language, or `text`, `txt`, `plain`, `plaintext` or `tree`, and a block with any other line in it stays code.
+- A folder in such a tree folds: `]` and `[` stop at it, `Enter` or a click folds it shut or opens it, and the connectors down to the selected folder take the accent color. Folds last until the file changes.
 - `mido completions <shell>` prints a completion script for bash, zsh, fish, elvish or PowerShell.
 - `--no-color` draws without color, the same as setting `NO_COLOR`.
 - `mido-high-contrast`, a built-in theme for low vision: white on black, with every color that carries text at least 7:1 against what it sits on (WCAG AAA), code highlighting included.
@@ -16,10 +17,11 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 - UTF-16 files with a byte order mark are read and saved as UTF-16.
 - mido-core: `Layout::code` lists each code block with the lines it takes and its source.
 - mido-core: `render::tree` is the tree the panels draw, moved from the binary, and `render::filetree` reads a directory tree out of text.
+- mido-core: `Options::folded` and `Options::tree_focus` fold a directory tree and light its route, `LinkKind::Fold` marks a folder row, `wrap::url_scheme` reads a URL's scheme and `tree::guides` paints a row's connectors.
 
 ### Changed
 
-- Link text is drawn as a pill instead of underlined: on a tinted band with a half-block cap at each end and `↗` closing it, as in `▐docs↗▌`. The caps stay on the first and last word when a link wraps, the selected link takes the accent color, `glyphs = "nerd"` rounds the caps and `glyphs = "ascii"` pads the band with spaces and ends it with `>`. Without color the text keeps its underline and gains the mark. A link is three cells wider than before.
+- Link text is drawn as a pill instead of underlined: on a tinted band with a half-block cap at each end, as in `▐docs▌`, and with `↗` closing it when the link leaves mido for a web address or another app, as in `▐docs↗▌`. The caps stay on the first and last word when a link wraps, the selected link takes the accent color, `glyphs = "nerd"` rounds the caps and `glyphs = "ascii"` pads the band with spaces and ends it with `>`. Without color the text keeps its underline and gains the mark. A link is two cells wider than before, or three with the mark.
 - Themes have a `link_bg` token for the band behind link text. A theme file that stands alone and does not set it uses its `label_bg`.
 - Inline code, badges and links in a table's header row keep their own background instead of taking the header band's.
 - A table too wide for the screen shows its links without the URL after them, so the width goes to the text and not to addresses. The links are still followed with `]` and `Enter` and are still hyperlinks in print mode, and a table that fits keeps its URLs.
@@ -32,6 +34,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 ### Fixed
 
 - A table too wide for the screen no longer gives most of its width to a column of links. The URL shown after a link was measured as one word that could not break, so its column kept the whole URL and a column of prose beside it was squeezed to one word a line. A word longer than 20 cells, a bare URL or a long path, now breaks where its column ends and counts for half its length when the columns share the room.
+- A table on a narrow screen no longer keeps its short columns on one line while a column of prose beside them runs to one or two words a line. Short columns stay whole only while the longer ones are left about 20 cells each, and a table narrower than its longest words takes from its widest column first.
 - A panel entry that wraps and has children keeps the line down to them, instead of leaving a gap under its marker.
 - A byte order mark at the start of a file no longer hides its first heading or its front matter.
 

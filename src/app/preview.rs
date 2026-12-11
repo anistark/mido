@@ -121,6 +121,7 @@ impl App {
     pub(super) fn set_text(&mut self, text: &str) {
         self.doc = parse(text);
         self.line_starts = line_starts(text);
+        self.folded.clear();
         if let Some(worker) = &mut self.worker {
             worker.waiting = None;
         }

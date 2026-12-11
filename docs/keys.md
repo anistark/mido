@@ -47,7 +47,7 @@ The tables below are generated from the keymap in the source, so they cannot dri
 | Key | Action |
 | --- | --- |
 | `]` / `[` | Select the next / previous link |
-| `Enter`, click | Follow the selected link or open a footnote |
+| `Enter`, click | Follow a link or footnote, fold a folder |
 | `H` / `L` | Back / forward through visited pages |
 | `Ctrl-p` | Find a file in the folder |
 | `y` | Copy the selected link or a code block |

@@ -314,10 +314,7 @@ const SECTIONS: &[(&str, &[Row])] = &[
                 "",
                 "Select the next / previous link",
             ),
-            Row::Fixed(
-                "`Enter`, click",
-                "Follow the selected link or open a footnote",
-            ),
+            Row::Fixed("`Enter`, click", "Follow a link or footnote, fold a folder"),
             Row::Pair(
                 Action::Back,
                 Action::Forward,

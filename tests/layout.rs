@@ -101,6 +101,7 @@ fn rich_content_links_and_front_matter() {
             front_matter: FrontMatterView::Expanded,
             images: None,
             badges: HashMap::new(),
+            ..Options::default()
         },
     );
     let plain = expanded.plain_lines().join("\n");
@@ -116,6 +117,7 @@ fn rich_content_links_and_front_matter() {
             front_matter: FrontMatterView::Hidden,
             images: None,
             badges: HashMap::new(),
+            ..Options::default()
         },
     );
     assert!(!hidden.plain_lines().join("\n").contains("front matter"));
@@ -143,6 +145,7 @@ fn badges_take_fetched_values_and_mono_brackets() {
             front_matter: FrontMatterView::Collapsed,
             images: None,
             badges,
+            ..Options::default()
         },
     );
     let plain = out.plain_lines().join("\n");
@@ -184,6 +187,7 @@ fn images_reserve_rows_when_sizes_are_known() {
                 sizes,
             }),
             badges: HashMap::new(),
+            ..Options::default()
         },
     );
     assert_eq!(out.images.len(), 1);
@@ -303,7 +307,7 @@ fn links_inside_table_cells_are_indexed() {
         .map(|(_, c)| c)
         .collect();
     assert!(
-        text.starts_with("▐docs↗▌"),
+        text.starts_with("▐docs▌"),
         "link columns should cover the link text: {text:?} in {row:?}"
     );
     assert!(out.link_at(link.line, link.start).is_some());
@@ -331,7 +335,7 @@ fn a_table_that_does_not_fit_shows_its_links_without_their_urls() {
 
     let fits = "| Name | Where |\n|---|---|\n| mido | the [docs](guide/docs.md) |\n";
     let lines = layout(&parse(fits), &Theme::dark(), 80).plain_lines();
-    assert!(lines.iter().any(|l| l.contains("▐docs↗▌ (guide/docs.md)")));
+    assert!(lines.iter().any(|l| l.contains("▐docs▌ (guide/docs.md)")));
 
     let bare = "| Text | Link |\n|---|---|\n\
         | Four models in one harness, snapshot and preview, all eight tasks | \
@@ -343,15 +347,15 @@ fn a_table_that_does_not_fit_shows_its_links_without_their_urls() {
 
 #[test]
 fn link_text_is_a_pill_that_keeps_its_ends_when_it_wraps() {
-    let md = "Read [the getting started guide](start.md) and [[Themes]] first.\n";
+    let md = "Read [the getting started guide](https://x.y/start) and [[Themes]] first.\n";
     let out = layout(&parse(md), &Theme::dark(), 24);
     assert_eq!(
         out.plain_lines(),
         [
             "Read ▐the getting",
             "started guide↗▌",
-            "(start.md) and ▐Themes↗▌",
-            "first."
+            "(https://x.y/start) and",
+            "▐Themes▌ first."
         ]
     );
     let band = Theme::dark().link_text().bg;
@@ -364,7 +368,7 @@ fn link_text_is_a_pill_that_keeps_its_ends_when_it_wraps() {
     let out = layout(&parse(md), &mono, 80);
     assert_eq!(
         out.plain_lines(),
-        ["Read the getting started guide↗ (start.md) and Themes↗ first."]
+        ["Read the getting started guide↗ (https://x.y/start) and Themes first."]
     );
     let text = span(&out, "the getting started guide");
     assert!(text.style.add_modifier.contains(Modifier::UNDERLINED));
@@ -373,7 +377,58 @@ fn link_text_is_a_pill_that_keeps_its_ends_when_it_wraps() {
     let lines = layout(&parse(md), &ascii, 80).plain_lines();
     assert_eq!(
         lines,
-        ["Read  the getting started guide>  (start.md) and  Themes>  first."]
+        ["Read  the getting started guide>  (https://x.y/start) and  Themes  first."]
+    );
+}
+
+#[test]
+fn only_a_link_that_leaves_mido_ends_with_the_mark() {
+    let md =
+        "[web](https://x.y) [mail](mailto:a@b.c) [file](guide/start.md) [top](#top) [[Wiki]]\n";
+    let lines = layout(&parse(md), &Theme::dark(), 100).plain_lines();
+    assert_eq!(
+        lines,
+        ["▐web↗▌ (https://x.y) ▐mail↗▌ (mailto:a@b.c) ▐file▌ (guide/start.md) ▐top▌ (#top) ▐Wiki▌"]
+    );
+}
+
+#[test]
+fn directory_trees_fold_and_light_the_route_to_a_folder() {
+    let md = "```\napp/\n├── src/\n│   ├── render/\n│   │   └── tree.rs\n│   └── main.rs\n└── README.md\n```\n";
+    let doc = parse(md);
+    let open = layout(&doc, &Theme::dark(), 40);
+    let folds: Vec<&mido::render::layout::Link> = open
+        .links
+        .iter()
+        .filter(|l| l.kind == LinkKind::Fold)
+        .collect();
+    assert_eq!(folds.len(), 3, "app, src and render fold");
+    let render = folds[2];
+    assert!(open.plain_lines()[render.line].contains("▾ render/"));
+
+    let options = Options {
+        folded: [render.url.parse().unwrap()].into(),
+        ..Options::default()
+    };
+    let lines = layout_with(&doc, &Theme::dark(), 40, &options).plain_lines();
+    assert!(lines.iter().any(|l| l.contains("│ ├─▸ render/")));
+    assert!(lines.iter().all(|l| !l.contains("tree.rs")));
+    assert!(lines.iter().any(|l| l.contains("main.rs")));
+
+    let options = Options {
+        tree_focus: render.url.parse().ok(),
+        ..Options::default()
+    };
+    let lit = layout_with(&doc, &Theme::dark(), 40, &options);
+    let accent = Theme::dark().accent().fg;
+    let on_route = |line: usize| lit.lines[line].spans.iter().any(|s| s.style.fg == accent);
+    assert!(on_route(render.line));
+    assert!(on_route(render.line - 1), "the route runs down from src");
+    assert!(!on_route(render.line + 1), "and stops at the folder");
+    assert!(
+        open.lines
+            .iter()
+            .all(|l| l.spans.iter().all(|s| s.style.fg != accent))
     );
 }
 

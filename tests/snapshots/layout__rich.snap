@@ -13,7 +13,7 @@ expression: "render(name, 60).join(\"\\n\")"
 ▎ Warnings carry a yellow one, and the body wraps like any
 ▎ paragraph would when it runs long enough.
 
-See ▐Getting Started↗▌ and ▐the keys↗▌ for more, then
+See ▐Getting Started▌ and ▐the keys▌ for more, then
 celebrate 🎉 with $e = mc^2$ inline.
 
 $$

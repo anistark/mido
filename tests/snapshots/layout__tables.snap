@@ -17,13 +17,12 @@ expression: "render(name, 60).join(\"\\n\")"
 │ to wrap across several lines in a narrow column │        │
 └─────────────────────────────────────────────────┴────────┘
 
-┌────────────────┬─────────────┬───────────────────────────┐
-│ Font           │ Tier        │ Notes                     │
-┝━━━━━━━━━━━━━━━━┿━━━━━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━┥
-│ Monaco,        │ Every glyph │ Old fonts without the     │
-│ Courier New,   │             │ newer box drawing, so     │
-│ Andale Mono    │             │ pick the ascii tier       │
-│                │             │ instead                   │
-│                │             │                           │
-│ Menlo          │ No          │ Complete coverage         │
-└────────────────┴─────────────┴───────────────────────────┘
+┌─────────────────┬─────────┬──────────────────────────────┐
+│ Font            │ Tier    │ Notes                        │
+┝━━━━━━━━━━━━━━━━━┿━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┥
+│ Monaco, Courier │ Every   │ Old fonts without the newer  │
+│ New, Andale     │ glyph   │ box drawing, so pick the     │
+│ Mono            │         │ ascii tier instead           │
+│                 │         │                              │
+│ Menlo           │ No      │ Complete coverage            │
+└─────────────────┴─────────┴──────────────────────────────┘

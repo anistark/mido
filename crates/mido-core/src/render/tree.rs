@@ -1,5 +1,8 @@
 use std::collections::HashSet;
 
+use ratatui_core::style::Style;
+use ratatui_core::text::Span;
+
 use crate::render::glyphs::Glyphs;
 use crate::render::layout::Heading;
 
@@ -24,6 +27,30 @@ pub struct Row {
     pub route: Route,
     /// The route goes on from this row into its children.
     pub leads: bool,
+}
+
+/// A row's prefix as spans, two columns a level: the connector the route
+/// runs along in `lit` and the others in `quiet`.
+pub fn guides(prefix: &str, route: Route, quiet: Style, lit: Style) -> Vec<Span<'static>> {
+    let chars: Vec<char> = prefix.chars().collect();
+    let cells = chars.chunks(2).count();
+    chars
+        .chunks(2)
+        .enumerate()
+        .flat_map(|(i, cell)| {
+            let last = i + 1 == cells;
+            let (head, tail) = match route {
+                Route::Stop if last => (lit, lit),
+                Route::Through(depth) if depth == i + 1 => (lit, if last { quiet } else { lit }),
+                _ => (quiet, quiet),
+            };
+            let (first, rest) = cell.split_at(1);
+            [
+                Span::styled(first.iter().collect::<String>(), head),
+                Span::styled(rest.iter().collect::<String>(), tail),
+            ]
+        })
+        .collect()
 }
 
 #[derive(Debug, Default, Clone)]

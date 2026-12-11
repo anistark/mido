@@ -12,7 +12,7 @@ use super::mermaid::{self, Kind};
 use super::syntax;
 use super::theme::{ColorMode, Theme};
 use super::tree::Tree;
-use super::wrap::{LinkKind, LinkRef, LinkSpan, Piece, Wrapped, width, wrap};
+use super::wrap::{LinkKind, LinkRef, LinkSpan, Piece, Wrapped, url_scheme, width, wrap};
 use crate::markdown::{
     Alert, Alignment, Block, BlockKind, Definition, Document, Footnote, FrontMatter, Inline, List,
     Slugger, Table, plain_text, slug,
@@ -41,6 +41,10 @@ pub struct Options {
     pub front_matter: FrontMatterView,
     pub images: Option<ImageSizes>,
     pub badges: Badges,
+    /// Folders folded shut in directory trees, each by the source offset of its line.
+    pub folded: HashSet<usize>,
+    /// The folder a directory tree lights its route to, by the same offset.
+    pub tree_focus: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -557,8 +561,9 @@ impl Renderer<'_> {
         text
     }
 
-    /// Link text as one pill: a cap, the text on its band, the mark and a cap.
-    /// The caps and the mark hold to the words beside them when a line wraps.
+    /// Link text as one pill: a cap, the text on its band and a cap, with the
+    /// mark before the last cap when the link leaves mido for a URL. The caps
+    /// and the mark hold to the words beside them when a line wraps.
     fn link_pill(
         &self,
         content: &[Inline],
@@ -576,8 +581,11 @@ impl Renderer<'_> {
             out.push(cap(glyphs.link_open));
         }
         self.push_inlines(content, text, link, out);
-        let mark = text.remove_modifier(Modifier::UNDERLINED);
-        out.push(Piece::atomic(glyphs.link_mark, mark).with_link(link));
+        let leaves = link.is_some_and(|l| l.kind == LinkKind::Url && url_scheme(&l.url).is_some());
+        if leaves {
+            let mark = text.remove_modifier(Modifier::UNDERLINED);
+            out.push(Piece::atomic(glyphs.link_mark, mark).with_link(link));
+        }
         if banded {
             out.push(cap(glyphs.link_close));
         }
@@ -757,8 +765,28 @@ impl Renderer<'_> {
     /// One row of a code block: the bar, the spans clipped to `inner`, then the label at the
     /// right edge when there is room for it.
     fn code_row(&mut self, spans: Vec<Span<'static>>, inner: usize, label: Option<&str>) {
+        self.code_row_with(spans, inner, label, None);
+    }
+
+    fn code_row_with(
+        &mut self,
+        spans: Vec<Span<'static>>,
+        inner: usize,
+        label: Option<&str>,
+        link: Option<LinkSpan>,
+    ) {
         let block_style = self.theme.code_block();
         let w: usize = spans.iter().map(|s| width(&s.content)).sum();
+        let bar = width(self.theme.glyphs.bar);
+        let links = link
+            .map(|l| LinkSpan {
+                start: l.start + bar,
+                end: l.end.min(inner) + bar,
+                ..l
+            })
+            .filter(|l| l.end > l.start)
+            .into_iter()
+            .collect();
         let mut row = vec![Span::styled(
             self.theme.glyphs.bar,
             self.theme.code_border(),
@@ -786,7 +814,7 @@ impl Renderer<'_> {
                 row.push(Span::styled(" ".repeat(pad), block_style));
             }
         }
-        self.emit(row);
+        self.emit_with(row, links);
     }
 
     /// A directory tree, drawn with the rows the panels use: the same connectors, a fold
@@ -799,7 +827,18 @@ impl Renderer<'_> {
         let depths: Vec<usize> = std::iter::repeat_n(0, hidden)
             .chain(tree.nodes.iter().map(|n| n.depth + hidden))
             .collect();
-        let rows = Tree::from_depths(depths).rows(&HashSet::new(), &glyphs, None);
+        let offset = |index: usize| {
+            let node = tree.nodes.get(index.checked_sub(hidden)?)?;
+            line_starts.get(node.line).copied()
+        };
+        let indices = 0..depths.len();
+        let collapsed: HashSet<usize> = indices
+            .clone()
+            .filter(|&i| offset(i).is_some_and(|at| self.options.folded.contains(&at)))
+            .collect();
+        let focus = self.options.tree_focus;
+        let active = focus.and_then(|at| indices.clone().find(|&i| offset(i) == Some(at)));
+        let rows = Tree::from_depths(depths).rows(&collapsed, &glyphs, active);
         let rows = &rows[hidden..];
         let name_end = |row: &super::tree::Row| {
             width(&row.prefix) + width(row.marker) + width(&tree.nodes[row.index - hidden].name)
@@ -813,7 +852,7 @@ impl Renderer<'_> {
             let folder = row.has_children || node.name.ends_with('/');
             let (marker, marker_style, name_style) = if folder {
                 (
-                    if row.has_children {
+                    if row.has_children && !row.collapsed {
                         glyphs.expanded
                     } else {
                         glyphs.collapsed
@@ -824,17 +863,26 @@ impl Renderer<'_> {
             } else {
                 (glyphs.station_ahead, self.theme.faint(), self.theme.text())
             };
-            let mut spans = vec![
-                Span::styled(row.prefix.clone(), self.theme.faint().bg(bg)),
-                Span::styled(marker, marker_style.bg(bg)),
-                Span::styled(node.name.clone(), name_style.bg(bg)),
-            ];
+            let quiet = self.theme.faint().bg(bg);
+            let mut spans =
+                super::tree::guides(&row.prefix, row.route, quiet, self.theme.accent().bg(bg));
+            let start = width(&row.prefix);
+            let fold = offset(row.index)
+                .filter(|_| row.has_children)
+                .map(|at| LinkSpan {
+                    start,
+                    end: start + width(marker) + width(&node.name),
+                    url: at.to_string(),
+                    kind: LinkKind::Fold,
+                });
+            spans.push(Span::styled(marker, marker_style.bg(bg)));
+            spans.push(Span::styled(node.name.clone(), name_style.bg(bg)));
             if let Some(note) = &node.note {
                 let gap = note_at - name_end(row);
                 spans.push(Span::styled(" ".repeat(gap), self.theme.code_block()));
                 spans.push(Span::styled(note.clone(), self.theme.faint().bg(bg)));
             }
-            self.code_row(spans, inner, (i == 0).then_some("tree"));
+            self.code_row_with(spans, inner, (i == 0).then_some("tree"), fold);
         }
         if let Some((line, text)) = &tree.summary {
             if let Some(&at) = line_starts.get(*line) {
@@ -1176,8 +1224,10 @@ impl Renderer<'_> {
 
 /// Fits columns into `inner` cells the way a browser lays out a table,
 /// except that a column no wider than `SHORT_COLUMN` keeps its cells on one
-/// line while the other columns still get their longest word, and that the
-/// columns grow toward `wish` before any grows toward its full `max_w`.
+/// line while that leaves every other column `SHORT_COLUMN` cells or all it
+/// asks for, and that the columns grow toward `wish` before any grows toward
+/// its full `max_w`. A table narrower than its words takes from the widest
+/// column first.
 fn column_widths(max_w: &[usize], wish: &[usize], min_w: &[usize], inner: usize) -> Vec<usize> {
     let ncols = max_w.len();
     if max_w.iter().sum::<usize>() <= inner {
@@ -1193,7 +1243,9 @@ fn column_widths(max_w: &[usize], wish: &[usize], min_w: &[usize], inner: usize)
     let rest: Vec<usize> = all.iter().copied().filter(|&c| !short[c]).collect();
     let pinned = (0..ncols).map(floor).sum::<usize>();
     let mut widths = min_w.to_vec();
-    if !rest.is_empty() && pinned <= inner {
+    let kept: usize = all.iter().filter(|&&c| short[c]).map(|&c| max_w[c]).sum();
+    let fair: usize = rest.iter().map(|&c| max_w[c].min(SHORT_COLUMN)).sum();
+    if !rest.is_empty() && pinned <= inner && kept + fair <= inner {
         for (c, w) in widths.iter_mut().enumerate() {
             *w = floor(c);
         }
@@ -1207,12 +1259,10 @@ fn column_widths(max_w: &[usize], wish: &[usize], min_w: &[usize], inner: usize)
     }
     let mut excess = least - inner;
     while excess > 0 {
-        let widest = |keep_short: bool| {
-            (0..ncols)
-                .filter(|&c| widths[c] > 1 && !(keep_short && short[c]))
-                .max_by_key(|&c| widths[c])
-        };
-        let Some(c) = widest(true).or_else(|| widest(false)) else {
+        let widest = (0..ncols)
+            .filter(|&c| widths[c] > 1)
+            .max_by_key(|&c| (widths[c], !short[c]));
+        let Some(c) = widest else {
             break;
         };
         widths[c] -= 1;
@@ -1398,6 +1448,26 @@ mod tests {
         assert_eq!(
             plain_widths(&[18, 5, 22, 160], &[18, 5, 22, 33], 57),
             [18, 5, 17, 17]
+        );
+    }
+
+    #[test]
+    fn short_columns_wrap_when_they_would_starve_the_long_ones() {
+        assert_eq!(
+            plain_widths(&[11, 10, 108, 18, 28], &[6, 10, 8, 7, 14], 70),
+            [7, 10, 27, 9, 17]
+        );
+        assert_eq!(
+            plain_widths(&[11, 10, 108, 18, 28], &[6, 10, 8, 7, 14], 79),
+            [11, 10, 24, 18, 16]
+        );
+    }
+
+    #[test]
+    fn a_table_narrower_than_its_words_takes_from_the_widest_column() {
+        assert_eq!(
+            plain_widths(&[11, 10, 108, 18, 28, 11], &[6, 10, 8, 7, 14, 11], 41),
+            [6, 7, 7, 7, 7, 7]
         );
     }
 

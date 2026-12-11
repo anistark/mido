@@ -71,6 +71,38 @@ fn readme_view_overlays_and_search() {
 }
 
 #[test]
+fn a_folder_in_a_directory_tree_folds_with_enter() {
+    let text = "```\napp/\n├── src/\n│   └── main.rs\n└── README.md\n```\n\n[docs](https://x.y)\n";
+    let mut app = App::new(Source::Stdin, text, None);
+    let mut terminal = Terminal::new(TestBackend::new(60, 14)).unwrap();
+    let out = screen(&mut app, &mut terminal);
+    assert!(out.contains("├─▾ src/") && out.contains("main.rs"), "{out}");
+
+    press(&mut app, KeyCode::Char(']'));
+    press(&mut app, KeyCode::Char(']'));
+    let out = screen(&mut app, &mut terminal);
+    assert!(out.contains("fold or unfold"), "{out}");
+    press(&mut app, KeyCode::Enter);
+    let out = screen(&mut app, &mut terminal);
+    assert!(
+        out.contains("├─▸ src/") && !out.contains("main.rs"),
+        "{out}"
+    );
+    assert!(
+        out.contains("fold or unfold"),
+        "the folder stays selected:\n{out}"
+    );
+
+    press(&mut app, KeyCode::Enter);
+    let out = screen(&mut app, &mut terminal);
+    assert!(out.contains("├─▾ src/") && out.contains("main.rs"), "{out}");
+
+    press(&mut app, KeyCode::Char('y'));
+    let out = screen(&mut app, &mut terminal);
+    assert!(out.contains("copied 4 lines"), "y copies the block:\n{out}");
+}
+
+#[test]
 fn resize_keeps_the_reading_position() {
     let text: String = ["basic", "lists", "quotes", "tables", "code"]
         .iter()

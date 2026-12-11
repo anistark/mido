@@ -185,14 +185,18 @@ impl App {
         {
             let row = area.y + (link.line - self.scroll) as u16;
             let glyphs = &self.theme.glyphs;
-            for col in link.start..link.end.min(content_width as u16) {
+            let chip = self.theme.status_chip();
+            let end = link.end.min(content_width as u16);
+            for col in link.start..end {
                 let cell = &mut buf[(x + col, row)];
-                let drawn = [glyphs.link_open, glyphs.link_close].contains(&cell.symbol());
-                if drawn && !cell.symbol().trim().is_empty() {
-                    cell.set_style(self.theme.accent());
-                } else {
-                    cell.set_style(self.theme.status_chip());
-                }
+                let cap = [glyphs.link_open, glyphs.link_close].contains(&cell.symbol())
+                    && !cell.symbol().trim().is_empty();
+                let edge = col == link.start || col + 1 == end;
+                match (cap, edge) {
+                    (true, true) => cell.set_style(self.theme.accent()),
+                    (true, false) => cell.set_style(chip.fg(chip.bg.unwrap_or_default())),
+                    _ => cell.set_style(chip),
+                };
             }
         }
         if self.layout.lines.len() > self.view_height {
@@ -731,29 +735,7 @@ impl App {
 
     /// The connectors before a row, with the part the route runs along in the accent color.
     fn guides(&self, prefix: &str, route: Route) -> Vec<Span<'static>> {
-        let quiet = self.theme.faint();
-        let lit = self.theme.accent();
-        let chars: Vec<char> = prefix.chars().collect();
-        let cells = chars.chunks(2).count();
-        chars
-            .chunks(2)
-            .enumerate()
-            .flat_map(|(i, cell)| {
-                let last = i + 1 == cells;
-                let (head, tail) = match route {
-                    Route::Stop if last => (lit, lit),
-                    Route::Through(depth) if depth == i + 1 => {
-                        (lit, if last { quiet } else { lit })
-                    }
-                    _ => (quiet, quiet),
-                };
-                let (first, rest) = cell.split_at(1);
-                [
-                    Span::styled(first.iter().collect::<String>(), head),
-                    Span::styled(rest.iter().collect::<String>(), tail),
-                ]
-            })
-            .collect()
+        super::outline::guides(prefix, route, self.theme.faint(), self.theme.accent())
     }
 
     fn draw_panel_list(
@@ -930,6 +912,7 @@ impl App {
                 link.url
             ),
             LinkKind::Footnote => format!("footnote [^{}]", link.url),
+            LinkKind::Fold => format!("{} fold or unfold", self.theme.glyphs.collapsed.trim_end()),
         })
     }
 

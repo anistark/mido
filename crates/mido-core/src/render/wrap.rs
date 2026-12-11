@@ -8,6 +8,8 @@ pub enum LinkKind {
     Url,
     Wiki,
     Footnote,
+    /// A folder in a directory tree. The URL is the source offset of its line.
+    Fold,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +93,18 @@ pub struct LinkSpan {
     pub end: usize,
     pub url: String,
     pub kind: LinkKind,
+}
+
+/// The scheme of a URL like `https://…`, `mailto:…` or `tel:…`, and none for a path.
+pub fn url_scheme(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.split_once(':')?;
+    let valid = scheme.len() > 1
+        && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    let known = rest.starts_with("//") || ["mailto", "tel"].contains(&scheme);
+    (valid && known).then_some(scheme)
 }
 
 pub fn width(s: &str) -> usize {
