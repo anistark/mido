@@ -103,6 +103,7 @@ mido picks a light or dark theme to match the terminal. Twelve are built in, fro
 - Fenced code with syntax highlighting for the languages bat ships
 - GFM tables with alignment and wrapped cells
 - Mermaid diagrams drawn with box characters: flowcharts, sequence, class and state diagrams, plus pie, gantt, mindmap, timeline, git graphs and more
+- Directory trees pasted into a code block, drawn like the files sidebar with folders, files and trailing comments told apart
 
 > Anything mido cannot render, such as raw HTML, is shown as source rather than dropped.
 

@@ -84,6 +84,34 @@ $$
 
 Fenced and indented code blocks sit on a tinted background behind a left bar, with the language label in the top right corner. Syntax highlighting covers the languages bat ships, through syntect and two-face, and loads lazily so opening a file stays instant. Code is never wrapped: a line wider than the screen is clipped with a faint `…` at the edge.
 
+## Directory trees
+
+A directory tree pasted into a code block is drawn the way the [files sidebar](panels.md) draws its tree, with a `tree` label. This source:
+
+````markdown
+```
+app/
+├── src/
+│   ├── main.rs      # the entry point
+│   └── render/
+└── README.md
+```
+````
+
+becomes:
+
+```
+app/
+├── src/
+│   ├── main.rs      # the entry point
+│   └── render/
+└── README.md
+```
+
+A folder gets a fold marker, `▾` when the tree lists what is inside and `▸` when it does not, and a file gets a `○` station. A name that ends in `/` is a folder, and so is anything with entries under it. Whatever follows a name after two spaces, usually a `# comment`, is kept as a faint note, and the notes line up in one column. The count that `tree` prints last stays as a faint line at the bottom.
+
+The block has to have no language, or `text`, `txt`, `plain`, `plaintext` or `tree`. Trees drawn with box characters (`├──`, `└──`) and with ASCII (`|--`, `+--`, `` `-- ``, `\--`) are both read, with or without a line for the root, and under `glyphs = "ascii"` they are all drawn in ASCII. If any line is not part of a tree, the block stays ordinary code. Copying the block with `y` gives the source as it was written.
+
 ## Tables
 
 GFM tables are drawn with light box characters, a bold header row on a surface band and a heavy line under it, and a blank row between body rows. Column alignment from the source is honoured, and long cells wrap inside their column instead of pushing the table wider than the screen. When a table does not fit, short columns of 20 cells or less stay on one line and the longer columns share what is left in proportion to their content, so a column of prose gets most of the room.
@@ -155,6 +183,7 @@ A YAML (`---`) or TOML (`+++`) block at the top of a file is kept out of the tex
 | Footnotes | Rendered, with a popup for the note |
 | Emoji shortcodes | Rendered |
 | Mermaid diagrams | Rendered as text for the supported types, source with a label otherwise |
+| Directory trees in a code block | Rendered like the files sidebar, GitHub shows them as code |
 | Math | Fallback, shown as styled source |
 | Front matter | Rendered as labels, `m` opens the card |
 | Raw HTML | Fallback, shown as faint source |

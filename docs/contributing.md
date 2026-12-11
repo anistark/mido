@@ -43,7 +43,7 @@ The `Document` in the middle is the important decision. Everything else walks it
 Around the pipeline:
 
 - `src/app/mod.rs` holds the state and the event loop. `src/app/keys.rs` is the keymap, the source of truth for the help overlay and the [Keys](keys.md) page.
-- `src/app/outline.rs` is the foldable tree used by both panels, `finder.rs` the fuzzy file picker, `search.rs` smart-case search, `watch.rs` the file watcher.
+- `core/render/tree.rs` is the foldable tree used by both panels and by directory trees in the text, `src/app/finder.rs` the fuzzy file picker, `search.rs` smart-case search, `watch.rs` the file watcher.
 - `src/project/scan.rs` walks a folder with the ignore crate and picks the entry file.
 - `src/config.rs` reads the config and the project `.mido.toml` and resolves theme names and paths, and `src/themes.rs` prints `mido themes`.
 - `core/render/wrap.rs` wraps styled text without splitting a style run, `syntax.rs` wraps syntect, `theme.rs` maps semantic tokens to styles and reads theme files, `themes/` holds the built-in themes, `glyphs.rs` the symbol tiers, and `mermaid/` turns diagram blocks into text.

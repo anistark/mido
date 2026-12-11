@@ -63,6 +63,10 @@ impl Tree {
         self.depths.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.depths.is_empty()
+    }
+
     pub fn parent(&self, i: usize) -> Option<usize> {
         self.parents.get(i).copied().flatten()
     }

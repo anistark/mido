@@ -6,6 +6,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 ### Added
 
+- A directory tree pasted into a code block is drawn like the files sidebar: the same connectors, `▾` on a folder whose contents are listed and `▸` on one whose are not, `○` on a file, and trailing comments as faint notes in one column. Box-drawing and ASCII trees are both read, and `glyphs = "ascii"` draws them in ASCII. The block needs no language, or `text`, `txt`, `plain`, `plaintext` or `tree`, and a block with any other line in it stays code.
 - `mido completions <shell>` prints a completion script for bash, zsh, fish, elvish or PowerShell.
 - `--no-color` draws without color, the same as setting `NO_COLOR`.
 - `mido-high-contrast`, a built-in theme for low vision: white on black, with every color that carries text at least 7:1 against what it sits on (WCAG AAA), code highlighting included.
@@ -14,6 +15,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 - A file opens again where you left it, kept for the last 500 files in the user cache folder. `remember_position = false` turns it off.
 - UTF-16 files with a byte order mark are read and saved as UTF-16.
 - mido-core: `Layout::code` lists each code block with the lines it takes and its source.
+- mido-core: `render::tree` is the tree the panels draw, moved from the binary, and `render::filetree` reads a directory tree out of text.
 
 ### Changed
 

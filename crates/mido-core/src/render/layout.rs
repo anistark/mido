@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use ratatui_core::style::{Modifier, Style};
@@ -6,10 +6,12 @@ use ratatui_core::text::{Line, Span};
 use unicode_width::UnicodeWidthChar;
 
 use super::badge::{self, BadgeText, Badges, Rgb};
+use super::filetree::{self, FileTree};
 use super::glyphs::GlyphTier;
 use super::mermaid::{self, Kind};
 use super::syntax;
 use super::theme::{ColorMode, Theme};
+use super::tree::Tree;
 use super::wrap::{LinkKind, LinkRef, LinkSpan, Piece, Wrapped, width, wrap};
 use crate::markdown::{
     Alert, Alignment, Block, BlockKind, Definition, Document, Footnote, FrontMatter, Inline, List,
@@ -687,6 +689,14 @@ impl Renderer<'_> {
             self.diagram(&drawing, inner);
             return;
         }
+        if matches!(
+            lang,
+            None | Some("text" | "txt" | "plain" | "plaintext" | "tree")
+        ) && let Some(tree) = filetree::parse(&code)
+        {
+            self.file_tree(&tree, line_starts, inner);
+            return;
+        }
         let block_style = self.theme.code_block();
         let mut lines = lang
             .and_then(|l| syntax::highlight(l, &code, self.theme))
@@ -705,36 +715,99 @@ impl Renderer<'_> {
             for span in spans.iter_mut() {
                 span.style = span.style.bg(self.theme.code_bg);
             }
-            let w: usize = spans.iter().map(|s| width(&s.content)).sum();
-            let mut row = vec![Span::styled(
-                self.theme.glyphs.bar,
-                self.theme.code_border(),
-            )];
-            if w > inner {
-                row.extend(truncate(spans, inner - 1));
+            self.code_row(spans, inner, lang.filter(|_| i == 0));
+        }
+    }
+
+    /// One row of a code block: the bar, the spans clipped to `inner`, then the label at the
+    /// right edge when there is room for it.
+    fn code_row(&mut self, spans: Vec<Span<'static>>, inner: usize, label: Option<&str>) {
+        let block_style = self.theme.code_block();
+        let w: usize = spans.iter().map(|s| width(&s.content)).sum();
+        let mut row = vec![Span::styled(
+            self.theme.glyphs.bar,
+            self.theme.code_border(),
+        )];
+        if w > inner {
+            row.extend(truncate(spans, inner - 1));
+            row.push(Span::styled(
+                self.theme.glyphs.ellipsis,
+                self.theme.faint().bg(self.theme.code_bg),
+            ));
+        } else {
+            row.extend(spans);
+            let mut pad = inner - w;
+            if let Some(label) = label
+                && pad >= width(label) + 2
+            {
+                row.push(Span::styled(" ".repeat(pad - width(label)), block_style));
                 row.push(Span::styled(
-                    self.theme.glyphs.ellipsis,
+                    label.to_string(),
                     self.theme.faint().bg(self.theme.code_bg),
                 ));
-            } else {
-                row.extend(spans);
-                let mut pad = inner - w;
-                if i == 0
-                    && let Some(label) = lang
-                    && pad >= width(label) + 2
-                {
-                    row.push(Span::styled(" ".repeat(pad - width(label)), block_style));
-                    row.push(Span::styled(
-                        label.to_string(),
-                        self.theme.faint().bg(self.theme.code_bg),
-                    ));
-                    pad = 0;
-                }
-                if pad > 0 {
-                    row.push(Span::styled(" ".repeat(pad), block_style));
-                }
+                pad = 0;
             }
-            self.emit(row);
+            if pad > 0 {
+                row.push(Span::styled(" ".repeat(pad), block_style));
+            }
+        }
+        self.emit(row);
+    }
+
+    /// A directory tree, drawn with the rows the panels use: the same connectors, a fold
+    /// marker on a folder, closed when the tree does not list what is inside, and a station
+    /// on a file.
+    fn file_tree(&mut self, tree: &FileTree, line_starts: &[usize], inner: usize) {
+        let bg = self.theme.code_bg;
+        let glyphs = self.theme.glyphs;
+        let hidden = usize::from(tree.rootless);
+        let depths: Vec<usize> = std::iter::repeat_n(0, hidden)
+            .chain(tree.nodes.iter().map(|n| n.depth + hidden))
+            .collect();
+        let rows = Tree::from_depths(depths).rows(&HashSet::new(), &glyphs, None);
+        let rows = &rows[hidden..];
+        let name_end = |row: &super::tree::Row| {
+            width(&row.prefix) + width(row.marker) + width(&tree.nodes[row.index - hidden].name)
+        };
+        let note_at = rows.iter().map(name_end).max().unwrap_or(0) + 2;
+        for (i, row) in rows.iter().enumerate() {
+            let node = &tree.nodes[row.index - hidden];
+            if let Some(&at) = line_starts.get(node.line) {
+                self.source = Some(at);
+            }
+            let folder = row.has_children || node.name.ends_with('/');
+            let (marker, marker_style, name_style) = if folder {
+                (
+                    if row.has_children {
+                        glyphs.expanded
+                    } else {
+                        glyphs.collapsed
+                    },
+                    self.theme.muted(),
+                    self.theme.muted().add_modifier(Modifier::BOLD),
+                )
+            } else {
+                (glyphs.station_ahead, self.theme.faint(), self.theme.text())
+            };
+            let mut spans = vec![
+                Span::styled(row.prefix.clone(), self.theme.faint().bg(bg)),
+                Span::styled(marker, marker_style.bg(bg)),
+                Span::styled(node.name.clone(), name_style.bg(bg)),
+            ];
+            if let Some(note) = &node.note {
+                let gap = note_at - name_end(row);
+                spans.push(Span::styled(" ".repeat(gap), self.theme.code_block()));
+                spans.push(Span::styled(note.clone(), self.theme.faint().bg(bg)));
+            }
+            self.code_row(spans, inner, (i == 0).then_some("tree"));
+        }
+        if let Some((line, text)) = &tree.summary {
+            if let Some(&at) = line_starts.get(*line) {
+                self.source = Some(at);
+            }
+            self.code_row(Vec::new(), inner, None);
+            let spans = vec![Span::styled(text.clone(), self.theme.faint().bg(bg))];
+            self.code_row(spans, inner, None);
         }
     }
 

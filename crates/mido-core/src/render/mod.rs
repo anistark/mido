@@ -1,8 +1,10 @@
 pub mod badge;
+pub mod filetree;
 pub mod glyphs;
 pub mod layout;
 pub mod mermaid;
 pub mod source;
 pub mod syntax;
 pub mod theme;
+pub mod tree;
 pub mod wrap;

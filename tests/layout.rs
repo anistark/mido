@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use mido::markdown::parse;
 use mido::render::badge::BadgeText;
+use mido::render::glyphs::Glyphs;
 use mido::render::layout::{FrontMatterView, ImageSizes, Options, layout, layout_with};
 use mido::render::theme::{ColorMode, Theme};
 use mido::render::wrap::LinkKind;
@@ -23,9 +24,36 @@ fn render(name: &str, width: usize) -> Vec<String> {
 
 #[test]
 fn snapshots_at_60_columns() {
-    for name in ["basic", "lists", "tables", "quotes", "code", "rich"] {
+    for name in [
+        "basic", "lists", "tables", "quotes", "code", "rich", "trees",
+    ] {
         insta::assert_snapshot!(name, render(name, 60).join("\n"));
     }
+}
+
+#[test]
+fn directory_trees_draw_like_the_panels_and_copy_as_source() {
+    let text = std::fs::read_to_string("tests/fixtures/trees.md").unwrap();
+    let doc = parse(&text);
+    let out = layout(&doc, &Theme::dark(), 60);
+    let plain = out.plain_lines().join("\n");
+    for row in ["▾ app/", "├─▾ src/", "│ ╰─▸ render/", "╰─○ README.md"] {
+        assert!(plain.contains(row), "missing {row:?}:\n{plain}");
+    }
+    assert!(plain.contains("○ main.rs   # the entry point"), "{plain}");
+    assert!(plain.contains("  output.txt"), "{plain}");
+    assert!(
+        out.code[0].text.contains("├── src/"),
+        "copying gives the source"
+    );
+
+    let ascii = Theme::dark().with_glyphs(Glyphs::ASCII);
+    let plain = layout(&doc, &ascii, 60).plain_lines().join("\n");
+    assert!(plain.is_ascii(), "{plain}");
+    assert!(
+        plain.contains("|-v src/") && plain.contains("`-o c.md"),
+        "{plain}"
+    );
 }
 
 #[test]

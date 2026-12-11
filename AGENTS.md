@@ -78,7 +78,8 @@ In the split the preview is the same reader on the same `Layout`, fed by `Previe
 | `src/edit/file.rs`, `clipboard.rs` | Decoding and encoding a file's layout and encoding, the atomic save, OSC 52 plus the local clipboard command off SSH |
 | `core/render/source.rs` | Markdown source to styled runs per line for the editor, syntect on fenced code with a cache |
 | `src/app/keys.rs` | `Action`, the default bindings, `Keymap::with_overrides` for `[keys]`, and the rows that drive the help overlay and `docs/keys.md` |
-| `src/app/outline.rs`, `finder.rs`, `search.rs`, `watch.rs`, `images.rs` | Foldable tree for both panels with the route to the active row, fuzzy file picker, smart-case search, file watcher, image and badge fetching with the cache |
+| `core/render/tree.rs`, `core/render/filetree.rs` | The foldable tree both panels draw, with the route to the active row, and the reader that turns a directory tree in a code block into nodes for it |
+| `src/app/finder.rs`, `search.rs`, `watch.rs`, `images.rs` | Fuzzy file picker, smart-case search, file watcher, image and badge fetching with the cache |
 | `src/app/grep.rs`, `positions.rs` | Search over the source of every file in the folder, and the reading position per file kept in the user cache folder |
 | `src/project/scan.rs` | Folder walk with the ignore crate, tree order, titles, entry file |
 | `src/docs.rs`, `build.rs` | Embed `docs/*.md` for `mido docs` and generate the man page |

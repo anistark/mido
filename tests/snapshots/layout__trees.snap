@@ -1,0 +1,28 @@
+---
+source: tests/layout.rs
+expression: "render(name, 60).join(\"\\n\")"
+---
+ Trees 
+
+A tree with a root, folders and notes:
+
+▎ ▾ app/                                                tree
+▎ ├─▾ src/                                                  
+▎ │ ├─○ main.rs   # the entry point                         
+▎ │ ╰─▸ render/                                             
+▎ ├─▾ docs/                                                 
+▎ │ ╰─○ index.md                                            
+▎ ╰─○ README.md                                             
+▎                                                           
+▎ 3 directories, 3 files                                    
+
+An ASCII tree without a root, in a  text  block:
+
+▎ ├─▾ a.md                                              tree
+▎ │ ╰─○ b.md                                                
+▎ ╰─○ c.md                                                  
+
+A block that only looks like one stays code:
+
+▎ build/                                                    
+▎   output.txt
