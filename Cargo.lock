@@ -1382,6 +1382,7 @@ dependencies = [
  "ratatui-image",
  "ratatui-textarea",
  "serde",
+ "serde_json",
  "tempfile",
  "terminal-light",
  "toml",

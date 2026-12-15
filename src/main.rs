@@ -26,6 +26,13 @@ fn main() -> Result<()> {
     {
         return completions(cli.file.as_deref());
     }
+    if cli
+        .path
+        .as_deref()
+        .is_some_and(|p| p == Path::new("self") && !p.exists())
+    {
+        return self_command(cli.file.as_deref());
+    }
     let creating = cli
         .path
         .as_deref()
@@ -44,6 +51,11 @@ fn main() -> Result<()> {
     }
     if cli.version {
         println!("{BANNER}");
+        if io::stdout().is_terminal()
+            && let Some(line) = mido::update::notice()
+        {
+            println!("{line}");
+        }
         return Ok(());
     }
     if cli.man {
@@ -272,6 +284,14 @@ fn completions(shell: Option<&Path>) -> Result<()> {
         .map_err(|_| anyhow::anyhow!("unknown shell `{name}`, expected {SHELLS}"))?;
     clap_complete::generate(shell, &mut Cli::command(), "mido", &mut io::stdout().lock());
     Ok(())
+}
+
+fn self_command(command: Option<&Path>) -> Result<()> {
+    match command.and_then(Path::to_str) {
+        Some("update") => mido::update::self_update(),
+        Some(other) => bail!("unknown command `mido self {other}`, expected mido self update"),
+        None => bail!("mido self needs a command: mido self update"),
+    }
 }
 
 fn is_markdown(path: Option<&Path>, config: &Config) -> bool {

@@ -53,3 +53,32 @@ fn no_color_prints_plain_text() {
     assert!(!plain.contains('\x1b'));
     assert!(plain.contains("Basic"), "{plain}");
 }
+
+#[test]
+fn version_into_a_pipe_is_the_banner_alone() {
+    let out = mido(&["--version"]);
+    assert!(out.status.success());
+    let text = stdout(&out);
+    let last = text.lines().last().unwrap_or_default();
+    assert!(
+        last.ends_with(concat!("v", env!("CARGO_PKG_VERSION"))),
+        "{text}"
+    );
+}
+
+#[test]
+fn self_takes_update_and_nothing_else() {
+    let out = mido(&["self"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("mido self update"));
+    let out = mido(&["self", "destruct"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown command `mido self destruct`"));
+}
+
+#[test]
+fn self_update_runs_nothing_for_a_build_it_did_not_install() {
+    let out = mido(&["self", "update"]);
+    assert!(!out.status.success());
+    assert_eq!(stdout(&out), "");
+}

@@ -52,6 +52,10 @@ mido is built on crossterm, which supports Windows terminals. It has been develo
 
 Yes. `mido docs` opens this documentation from a copy bundled in the binary, so it works with no network and always matches the version you have installed. If the current directory has its own `docs` folder, that folder opens instead.
 
+## Does mido use the network?
+
+Not to open a document. Remote images and live badge values are fetched only with `--remote-images`. Apart from that, `mido --version` asks crates.io for the newest release at most once a day, and `mido self update` asks when you run it. `MIDO_NO_UPDATE_CHECK` turns the first one off. See [Updates](cli.md#updates).
+
 ## Where is the config file?
 
 `~/.config/mido/config.toml` on Linux and macOS, `%APPDATA%\mido\config\config.toml` on Windows, and a `.mido.toml` in a project folder overrides it. None is needed, and [Configuration](configuration.md) lists every setting.

@@ -34,6 +34,8 @@ cargo install --path .
 
 Either way the `mido` binary lands in `~/.cargo/bin`, which is on your `PATH` if `cargo` is.
 
+`mido --version` says when a newer release is out, and `mido self update` installs it the way this one was installed. See [Updates](cli.md#updates).
+
 ## Open a file
 
 ```sh

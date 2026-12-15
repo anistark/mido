@@ -18,7 +18,7 @@ Non-goals, which are what stop a plausible request from turning it into somethin
 - Not a pager or a syntax highlighter. Structure and whitespace come first, color second.
 - Not a full editor. `e` edits the Markdown source in place, for a typo or a note, with a few Markdown assists, and `E` shells out to `$EDITOR` for anything bigger. No modes, no plugins, no language server. A vim-modal backend can come later behind the `Editor` trait, not as switches in the textarea one.
 - Not a converter. Print mode writes styled text for a pager, not HTML.
-- No network by surprise. Nothing is downloaded unless `--remote-images` is given.
+- No network by surprise. Opening a document downloads nothing unless `--remote-images` is given. The only other requests are the ones a user asks for by name: `--version` on a terminal looks for a newer release, and `mido self update` installs it.
 - Config is for taste, not structure. Since 0.5 a theme recolors, a glyph tier swaps symbols, and the config sets width, gutter, keys and extensions. None of them change how an element is laid out. Every color is a token in `crates/mido-core/src/render/theme.rs`, and network access stays a flag, never a setting.
 
 ---
@@ -56,10 +56,11 @@ In the split the preview is the same reader on the same `Layout`, fed by `Previe
 
 | Path | What it owns |
 | --- | --- |
-| `src/main.rs`, `src/cli.rs` | clap entry and mode dispatch: file, folder, stdin, print, `docs`, `themes`, `new`, `completions`, `--man`. Loads the config and resolves the theme before the TUI starts |
+| `src/main.rs`, `src/cli.rs` | clap entry and mode dispatch: file, folder, stdin, print, `docs`, `themes`, `new`, `completions`, `self update`, `--man`. Loads the config and resolves the theme before the TUI starts |
 | `src/config.rs` | Config dir lookup, `config.toml` then the nearest `.mido.toml`, merging (strict for the user config, setting by setting with warnings for the project file), theme resolution by name or path with `extends`, background detection through terminal-light |
 | `src/text.rs` | Reading a file as text: UTF-8, UTF-16 with a byte order mark both ways, lossy UTF-8 with a flag, NUL bytes refused as binary |
 | `src/themes.rs` | `mido themes`: the list with swatches |
+| `src/update.rs` | The newest release from the crates.io index, kept for a day in the user cache folder, and `mido self update`: how this mido was installed, read from where the binary sits, and the command that updates it |
 | `core/markdown/` | `parse.rs` builds the tree from pulldown-cmark events, `document.rs` is the data model plus front matter fields, `slug.rs` makes GitHub-compatible anchors |
 | `core/render/layout.rs` | `Document` to styled lines at a width, with the heading, link, image and source indices |
 | `core/render/wrap.rs` | Styled word wrap over `Piece`s that never splits a style run |
@@ -96,7 +97,7 @@ In the split the preview is the same reader on the same `Layout`, fed by `Previe
 - **The app talks to an editor only through `Editor` and `Command`.** Nothing outside `src/edit/textarea.rs` touches ratatui-textarea, and assists return commands instead of editing, so another backend gets them for free.
 - **Saving never loses bytes.** An unedited buffer saves byte for byte, `tests/edit.rs` checks it over every Markdown file in the repo, and a save goes through a temporary file and a rename. The buffer is never replaced while editing: a change on disk is noted and the next save asks.
 - **Nothing runs without asking.** A link goes to the system opener straight away only for `http`, `https` and `mailto`, the `SAFE_SCHEMES` in `src/app/mod.rs`. Any other scheme and any local file that is not Markdown waits on `Prompt::Open`, because the opener runs programs. Print mode drops control characters from text and link targets before writing them, so a document cannot send escape sequences. The viewer gets the same from ratatui, which skips any grapheme with a control character.
-- **Nothing reaches the network without `--remote-images`.** It is a flag only, never a config setting, because a `.mido.toml` arrives with any folder a user opens. Local images always load. Remote images and badge values are fetched only with the flag: images cached under the user cache directory with a 10 MB cap, badges with a 5 s timeout and a 64 KB cap and no disk cache.
+- **A document reaches the network only with `--remote-images`.** It is a flag only, never a config setting, because a `.mido.toml` arrives with any folder a user opens. Local images always load. Remote images and badge values are fetched only with the flag: images cached under the user cache directory with a 10 MB cap, badges with a 5 s timeout and a 64 KB cap and no disk cache. Opening a document never does anything else on the network.
 
 ---
 
@@ -201,6 +202,7 @@ Both release recipes require `main` and a clean tree.
 - **A `.mido.toml` never stops mido.** It comes with any folder, maybe written for a newer version, so `Config::merge_project` merges it one setting and one `[keys]` entry at a time and turns each failure into a line in `Config::warnings`. A theme it names that does not resolve falls back to the user's through `without_project_themes`. The user config stays strict on purpose: a typo there should be loud.
 - **Tests must not touch the reading positions.** `App` only remembers positions after `remember_positions`, which `main` calls with the cache path. Screen tests that need it pass a `Positions` loaded from a temporary folder.
 - **Tests must not read the developer's config.** The binary tests in `tests/docs.rs` run mido for real, so a personal `config.toml` could change what they print. Set `MIDO_CONFIG_DIR` to an empty folder when a test spawns the binary, and build `App` through `Settings::default()` in screen tests.
+- **The release check stays out of documents, pipes and tests.** `update::notice` runs only from `--version` with stdout on a terminal, so a script that reads the version, and a test that spawns the binary, never reach crates.io. `mido self update` runs a command only for an install it can place. Test both through `Install::of` and `latest` with a temporary folder, never by running the real update.
 - **Background detection writes to the terminal.** `config::detect_background` sends an OSC 11 query and reads the answer in raw mode, so it runs once in `main` before `ratatui::try_init`, and only when stdin and stdout are both a tty. Never call it from inside the TUI.
 - **`mido themes`, `mido docs`, `mido new` and `mido completions` are names, not subcommands.** A local path with that name wins over them. `new` and `completions` take their argument from the second positional, `Cli::file`.
 - **The changelog regex in `just publish-crate` is not escaped.** The dots in the version match any character, which has never mattered.

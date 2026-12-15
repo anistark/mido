@@ -6,6 +6,8 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 ### Added
 
+- `mido --version` says when a newer release is out. It asks crates.io at most once a day with a two second limit, only when the version goes to a terminal, and never when a document is opened. `MIDO_NO_UPDATE_CHECK` turns it off.
+- `mido self update` installs the newest release the way this mido was installed: `cargo install` for one from crates.io or from git, and `brew upgrade` for one packaged for Homebrew. It reads that from where the running binary sits. A build from a checkout, a copy from the Nix store and a binary it cannot place are left alone, with a line on how to update them.
 - Themes have a `node_bg` token for the fill of a box in a diagram. A theme file that stands alone and does not set it uses its `label_bg`.
 - mido-core: `mermaid::Look` says how a diagram's boxes are drawn, and `mermaid::render` takes one where it took an ASCII flag. `mermaid::Kind` gains the parts of a tile, `Glyphs::tile_top` and `Glyphs::tile_bottom` are a tile's edges, and `Theme::node`, `Theme::node_rule` and `Theme::node_edge` paint it.
 

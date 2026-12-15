@@ -12,6 +12,7 @@ order: 2
 mido [OPTIONS] [PATH]
 mido new <FILE>
 mido completions <SHELL>
+mido self update
 ```
 
 `PATH` is a Markdown file, a folder, `-` for stdin, `docs` for the bundled documentation, or `themes` to list the themes. With no path, mido opens the current folder. A Markdown file that does not exist yet opens in the [editor](editing.md) and is created on the first save, and `mido new <FILE>` does the same for any name.
@@ -28,7 +29,7 @@ mido completions <SHELL>
 | `--remote-images` | Download remote images and live badge values. Images are cached in the user cache directory with a 10 MB cap |
 | `--man` | Print the man page as roff to stdout |
 | `-h`, `--help` | Show the help |
-| `-V`, `--version` | Show the version |
+| `-V`, `--version` | Show the version, and say when a [newer release](#updates) is out |
 
 ## Examples
 
@@ -44,6 +45,7 @@ mido themes             # list the themes with a swatch of each
 mido docs               # read this documentation offline
 mido new notes.md       # start a new file in the editor
 mido completions zsh    # print zsh completions
+mido self update        # install the newest release
 ```
 
 ## Shell completions
@@ -100,6 +102,28 @@ The man page is generated at build time from the command definition. `mido --man
 mido --man | man -l -
 mido --man > ~/.local/share/man/man1/mido.1
 ```
+
+## Updates
+
+`mido --version` asks crates.io for the newest release and adds a line under the version when one is out:
+
+```
+0.9.0 is out. Run mido self update to get it.
+```
+
+The answer is kept for a day in the user cache directory, so mido asks at most once a day, and it gives up after two seconds. It asks only when the version goes to a terminal, never into a pipe or a script, and never when a document is opened. Offline it adds nothing. Set `MIDO_NO_UPDATE_CHECK` to anything to turn the check off.
+
+`mido self update` installs the newest release the way this mido was installed. Nothing records that at install time, so mido reads it from where the running binary sits:
+
+| Installed with | Told apart by | Runs |
+| --- | --- | --- |
+| `cargo install mido` | The record cargo keeps in `.crates.toml` beside its `bin` folder | `cargo install mido` |
+| `cargo install --git` | The same record, which names the repository | `cargo install --git <URL> mido`, with `--branch` when one was given |
+| A Homebrew formula | A path under Homebrew's `Cellar` | `brew upgrade <FORMULA>` |
+
+An install from crates.io asks for the newest release first and stops when it already has it. One that went to a folder other than cargo's own goes back there with `--root`. A build from a checkout, a copy from the Nix store and a binary mido cannot place are left alone, with a line saying how to update them. On Windows a program cannot be replaced while it runs, so mido prints the command for you to run.
+
+As with `docs` and `themes`, a file or folder called `self` in the current directory wins over the command.
 
 ## Exit
 

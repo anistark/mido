@@ -21,10 +21,10 @@ pub const BANNER: &str = concat!(
     about = "Markdown In, Document Out. A terminal Markdown reader."
 )]
 pub struct Cli {
-    /// Markdown file or folder to read, - for stdin, docs for the bundled documentation, themes to list the themes, new to create a file, or completions to print shell completions
+    /// Markdown file or folder to read, - for stdin, docs for the bundled documentation, themes to list the themes, new to create a file, completions to print shell completions, or self update to install the newest release
     pub path: Option<PathBuf>,
 
-    /// With new, the Markdown file to create and open in the editor. With completions, the shell: bash, zsh, fish, elvish or powershell
+    /// With new, the Markdown file to create and open in the editor. With completions, the shell: bash, zsh, fish, elvish or powershell. With self, update
     #[arg(value_name = "FILE")]
     pub file: Option<PathBuf>,
 
@@ -56,7 +56,7 @@ pub struct Cli {
     #[arg(long)]
     pub man: bool,
 
-    /// Print version
+    /// Print version, and say when a newer one is out
     #[arg(short = 'V', long)]
     pub version: bool,
 }
