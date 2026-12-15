@@ -6,9 +6,6 @@ expression: "plain(\"graph TD\\n  A[Start] --> B{Ready?}\\n  B -->|yes| C(Go)\\n
        │ Start │
        └───────┘
            │
-           │
-           │
-           │
            ▼
       ┌────────┐
       < Ready? >◄───────┐
@@ -17,17 +14,10 @@ expression: "plain(\"graph TD\\n  A[Start] --> B{Ready?}\\n  B -->|yes| C(Go)\\n
     │           │       │
    yes         no       │
     │           │       │
-    │           │       │
-    │           │       │
-    │           │       │
-    │           │       │
     ▼           ▼       │
  ╭────╮        ┌──────┐ │
  │ Go │        │ Wait │─┘
  ╰────╯        └──────┘
-    │
-    │
-    │
     │
     ▼
 ╭──────╮

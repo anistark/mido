@@ -1,0 +1,25 @@
+---
+source: src/render/mermaid/mod.rs
+expression: "drawing.plain().join(\"\\n\")"
+---
+      ▄▄▄▄▄▄▄▄▄
+        Start  
+      ▀▀▀▀▀▀▀▀▀
+          │
+          ▼
+     ▄▄▄▄▄▄▄▄▄▄
+       Ready?  
+     ▀▀▀▀▀▀▀▀▀▀
+   ┌──┘      └────┐
+   │              │
+  yes            no
+   │              │
+   ▼              ▼
+▄▄▄▄▄▄        ▄▄▄▄▄▄▄▄▄
+  Go            Store  
+▀▀▀▀▀▀        ▀▀▀▀▀▀▀▀▀
+                  │
+                  ▼
+               ▄▄▄▄▄▄▄
+                 Sub  
+               ▀▀▀▀▀▀▀

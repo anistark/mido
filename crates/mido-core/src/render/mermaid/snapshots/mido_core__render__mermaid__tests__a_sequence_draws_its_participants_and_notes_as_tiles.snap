@@ -1,0 +1,16 @@
+---
+source: src/render/mermaid/mod.rs
+expression: "drawing.plain().join(\"\\n\")"
+---
+▄▄▄▄▄▄▄▄▄            ▄▄▄▄▄▄▄
+  Alice                Bob  
+▀▀▀▀▀▀▀▀▀            ▀▀▀▀▀▀▀
+    │                   │
+    │─Hello────────────>│
+    │                   │
+  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+         Both wait        
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+    │                   │
+    │<┄Hi┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+    │                   │

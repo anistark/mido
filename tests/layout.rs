@@ -438,7 +438,7 @@ fn mermaid_blocks_become_diagrams_or_fall_back() {
     let out = layout(&parse(md), &Theme::dark(), 80);
     let text = out.plain_lines().join("\n");
     assert!(
-        text.contains("┌") && (text.contains("►") || text.contains("▶")),
+        text.contains("▄") && (text.contains("►") || text.contains("▶")),
         "flowchart should be drawn:\n{text}"
     );
     assert!(
@@ -452,9 +452,79 @@ fn mermaid_blocks_become_diagrams_or_fall_back() {
     let narrow = layout(&parse(md), &Theme::dark(), 24);
     let narrow_text = narrow.plain_lines().join("\n");
     assert!(
-        narrow_text.contains("A[Read]"),
-        "too-wide drawings fall back to source:\n{narrow_text}"
+        narrow_text.contains("  Read  ") && narrow_text.contains("▼"),
+        "a drawing too wide for the page turns to fit:\n{narrow_text}"
     );
+    assert!(narrow.plain_lines().iter().all(|l| l.width() <= 24));
+    let tiny = layout(&parse(md), &Theme::dark(), 16);
+    let tiny_text = tiny.plain_lines().join("\n");
+    assert!(
+        tiny_text.contains("A[Read]"),
+        "a drawing that fits no way falls back to source:\n{tiny_text}"
+    );
+}
+
+#[test]
+fn diagram_boxes_are_tiles_in_color_and_outlines_without() {
+    let md = "```mermaid\ngraph TD\n  A[Read] --> B{Ready?}\n  B -->|yes| C[Render]\n```\n";
+    let theme = Theme::dark();
+    let out = layout(&parse(md), &theme, 60);
+    let span = |text: &str| {
+        out.lines
+            .iter()
+            .flat_map(|l| l.spans.iter())
+            .find(|s| s.content.contains(text))
+            .unwrap_or_else(|| panic!("no span with {text}"))
+    };
+    let node = span("Read");
+    assert_eq!(node.style.bg, Some(theme.node_bg));
+    assert!(node.style.add_modifier.contains(Modifier::BOLD));
+    assert_eq!(span("▄").style.fg, Some(theme.node_bg));
+    assert_eq!(span("▄").style.bg, Some(theme.code_bg));
+    assert_eq!(span("Ready?").style, theme.status_chip());
+    assert!(span("yes").style.add_modifier.contains(Modifier::ITALIC));
+    assert_eq!(span("▼").style.fg, theme.accent().fg);
+    let text = out.plain_lines().join("\n");
+    assert!(!text.contains('┌') && !text.contains("│ Read │"), "{text}");
+
+    let mono = layout(&parse(md), &Theme::dark().with_mode(ColorMode::Mono), 60);
+    let mono_text = mono.plain_lines().join("\n");
+    assert!(
+        mono_text.contains("│ Read │") && !mono_text.contains('▄'),
+        "{mono_text}"
+    );
+
+    let ascii = layout(&parse(md), &Theme::dark().with_glyphs(Glyphs::ASCII), 60);
+    let ascii_text = ascii.plain_lines().join("\n");
+    assert!(
+        ascii_text.contains("| Read |") && ascii_text.is_ascii(),
+        "{ascii_text}"
+    );
+}
+
+#[test]
+fn a_wide_sequence_diagram_lists_its_long_labels_under_it() {
+    let md = "```mermaid\nsequenceDiagram\n  A->>B: a label that is much too long to sit between two lifelines\n  B-->>A: ok\n```\n";
+    let theme = Theme::dark();
+    let out = layout(&parse(md), &theme, 60);
+    let text = out.plain_lines().join("\n");
+    assert!(text.contains("│─1─") && text.contains("┄ok┄"), "{text}");
+    let legend = out
+        .lines
+        .iter()
+        .find(|l| {
+            l.spans
+                .iter()
+                .any(|s| s.content.contains("a label that is"))
+        })
+        .expect("the legend line");
+    let mark = legend
+        .spans
+        .iter()
+        .find(|s| s.content.trim() == "1")
+        .expect("the number");
+    assert_eq!(mark.style.fg, theme.accent().fg);
+    assert!(out.plain_lines().iter().all(|l| l.width() <= 60));
 }
 
 #[test]

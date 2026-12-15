@@ -131,11 +131,12 @@ tokens! {
     math: "Inline and block math",
     label_bg: "Key side of a front matter or badge chip",
     label_value_bg: "Value side of a front matter chip",
+    node_bg: "The fill of a box in a diagram",
 }
 
 /// Tokens newer than schema 1 and the token each borrows from when a theme
 /// written before them leaves it out.
-const FALLBACKS: &[(&str, &str)] = &[("link_bg", "label_bg")];
+const FALLBACKS: &[(&str, &str)] = &[("link_bg", "label_bg"), ("node_bg", "label_bg")];
 
 pub const BUILTIN: &[(&str, &str)] = &[
     ("mido-dark", include_str!("themes/mido-dark.toml")),
@@ -466,6 +467,18 @@ impl Theme {
         Style::new().fg(colors[depth % colors.len()])
     }
 
+    pub fn node(&self) -> Style {
+        Style::new().fg(self.fg).bg(self.node_bg)
+    }
+
+    pub fn node_rule(&self) -> Style {
+        Style::new().fg(self.fg_faint).bg(self.node_bg)
+    }
+
+    pub fn node_edge(&self) -> Style {
+        Style::new().fg(self.node_bg)
+    }
+
     pub fn label(&self) -> Style {
         Style::new().fg(self.fg_muted).bg(self.label_bg)
     }
@@ -717,6 +730,26 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_written_before_node_bg_borrows_the_label_color() {
+        let (_, text) = BUILTIN.iter().find(|(n, _)| *n == "mido-dark").unwrap();
+        let older: String = text
+            .lines()
+            .filter(|l| !l.starts_with("node_bg"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let theme = Theme::parse("older", &older, &|_| None).unwrap();
+        assert_eq!(theme.node_bg, theme.label_bg);
+    }
+
+    #[test]
+    fn a_diagram_tile_shows_on_the_code_block_in_every_built_in_theme() {
+        for (name, text) in BUILTIN {
+            let theme = Theme::parse(name, text, &|_| None).unwrap();
+            assert_ne!(theme.node_bg, theme.code_bg, "{name}");
+        }
+    }
+
+    #[test]
     fn theme_errors_name_the_problem() {
         let base = |n: &str| Theme::builtin(n);
         let err = |text: &str| Theme::parse("t", text, &base).unwrap_err().0;
@@ -795,6 +828,7 @@ mod tests {
             ("search current", t.search_fg, t.search_current_bg),
             ("fg on selected_bg", t.fg, t.selected_bg),
             ("label", t.fg_muted, t.label_bg),
+            ("fg on node_bg", t.fg, t.node_bg),
             ("label value", t.fg, t.label_value_bg),
             ("alert_note", t.alert_note, t.bg),
             ("alert_tip", t.alert_tip, t.bg),

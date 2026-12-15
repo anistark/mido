@@ -8,7 +8,7 @@ use unicode_width::UnicodeWidthChar;
 use super::badge::{self, BadgeText, Badges, Rgb};
 use super::filetree::{self, FileTree};
 use super::glyphs::GlyphTier;
-use super::mermaid::{self, Kind};
+use super::mermaid::{self, Kind, Look};
 use super::syntax;
 use super::theme::{ColorMode, Theme};
 use super::tree::Tree;
@@ -722,11 +722,8 @@ impl Renderer<'_> {
         let code = code.replace('\t', "    ");
         let inner = self.avail().saturating_sub(2).max(1);
         if lang == Some("mermaid")
-            && let Some(drawing) = mermaid::render(
-                &code,
-                inner.saturating_sub(8),
-                self.theme.glyphs.tier == GlyphTier::Ascii,
-            )
+            && let Some(drawing) =
+                mermaid::render(&code, inner.saturating_sub(8), self.diagram_look())
             && drawing.width() + 8 <= inner
         {
             self.diagram(&drawing, inner);
@@ -894,13 +891,34 @@ impl Renderer<'_> {
         }
     }
 
+    fn diagram_look(&self) -> Look {
+        let glyphs = &self.theme.glyphs;
+        if glyphs.tier == GlyphTier::Ascii {
+            Look::Ascii
+        } else if self.theme.mode == ColorMode::Mono {
+            Look::Lines
+        } else {
+            Look::Tiles {
+                top: glyphs.tile_top,
+                bottom: glyphs.tile_bottom,
+            }
+        }
+    }
+
     fn diagram(&mut self, drawing: &mermaid::Drawing, inner: usize) {
         let bg = self.theme.code_bg;
         let block_style = self.theme.code_block();
         let style = |kind: Kind| match kind {
             Kind::Text => self.theme.text().bg(bg),
             Kind::Border => self.theme.muted().bg(bg),
-            Kind::Edge => Style::new().fg(self.theme.accent).bg(bg),
+            Kind::Edge | Kind::ChoiceEdge => self.theme.accent().bg(bg),
+            Kind::Line => self.theme.faint().bg(bg),
+            Kind::Label => self.theme.muted().bg(bg).add_modifier(Modifier::ITALIC),
+            Kind::Node => self.theme.node().add_modifier(Modifier::BOLD),
+            Kind::Member => self.theme.node(),
+            Kind::NodeRule => self.theme.node_rule(),
+            Kind::NodeEdge => self.theme.node_edge().bg(bg),
+            Kind::Choice => self.theme.status_chip(),
         };
         let rows: Vec<Vec<Span<'static>>> = std::iter::once(Vec::new())
             .chain(drawing.rows.iter().map(|runs| {

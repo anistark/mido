@@ -5,7 +5,6 @@ expression: "plain(\"stateDiagram-v2\\n  [*] --> Idle\\n  Idle --> Running : sta
      ●
 
      │
-     │
      ▼
  ╭──────╮
  │ Idle │
@@ -13,13 +12,10 @@ expression: "plain(\"stateDiagram-v2\\n  [*] --> Idle\\n  Idle --> Running : sta
      │
    start
      │
-     │
-     │
      ▼
 ╭─────────╮
 │ Running │
 ╰─────────╯
-     │
      │
      ▼
 

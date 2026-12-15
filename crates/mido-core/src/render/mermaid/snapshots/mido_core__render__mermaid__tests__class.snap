@@ -11,8 +11,6 @@ expression: "plain(\"classDiagram\\n  class Animal {\\n    +String name\\n    +s
 └──────────────┘
         △
         │
-        │
-        │
      ┌─────┐
      │ Dog │
      └─────┘

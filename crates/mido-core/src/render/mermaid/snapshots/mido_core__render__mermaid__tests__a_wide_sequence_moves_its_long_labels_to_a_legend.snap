@@ -1,0 +1,23 @@
+---
+source: src/render/mermaid/mod.rs
+expression: "drawing.plain().join(\"\\n\")"
+---
+┌──────┐           ┌────────┐          ┌────────┐
+│ User │           │ Viewer │          │ Layout │
+└───┬──┘           └────┬───┘          └────┬───┘
+    │                   │                   │
+    │─1────────────────>│                   │
+    │                   │                   │
+    │                   │─2────────────────>│
+    │                   │                   │
+    │                 ┌──────────────────────┐
+    │                 │     a note stays     │
+    │                 └──────────────────────┘
+    │                   │                   │
+    │                   │<┄lines and links┄┄│
+    │                   │                   │
+    │<┄redraw┄┄┄┄┄┄┄┄┄┄┄│                   │
+    │                   │                   │
+
+ 1  press Enter on a folder in the directory tree
+ 2  lay out again with the fold and keep the selected link

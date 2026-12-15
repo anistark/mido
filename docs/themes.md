@@ -64,7 +64,7 @@ accent = "rose"
 ```
 
 - `schema` is `1`. A future format change bumps it, and mido says so instead of misreading the file.
-- `link_bg` is newer than the other tokens. A theme that stands alone and leaves it out takes the color of its `label_bg` for it.
+- `link_bg` and `node_bg` are newer than the other tokens. A theme that stands alone and leaves one out takes the color of its `label_bg` for it. If that is also its `code_bg`, set `node_bg` to another shade, or the boxes of a diagram will not show on the code block.
 - `[palette]` names colors once, and any value in `[colors]` can use a palette name. A palette name wins over an ANSI color name, so a palette `red` means your red.
 - A color is `#rrggbb`, `#rgb`, an ANSI name such as `blue` or `bright-magenta`, a 256-color index such as `208`, or `default` for the terminal's own color.
 - `extends` takes a built-in name or a user theme name. Chains work, and a loop is reported.
@@ -80,8 +80,8 @@ Colors are written in truecolor. On a terminal without truecolor mido maps each 
 
 | Tier | What it uses |
 | --- | --- |
-| `unicode` | The default. Box drawing, bullets `•` `◦` `▪`, bars `▎`, task marks `○` `✓`, fold markers `▾` `▸`, panel stations `●` `○`, link caps `▐` `▌` and the link mark `↗`, the image marker `■`, superscript footnote numbers |
-| `ascii` | Plain ASCII only: tables and frames from `+` and `-`, `-` `*` `+` bullets, `[ ]` and `[x]` tasks, `>` and `v` markers, `*` and `o` stations, links on a padded band that ends in `>`, `[1]` footnotes, and Mermaid diagrams drawn in ASCII. For fonts without box drawing, serial consoles and logs |
+| `unicode` | The default. Box drawing, bullets `•` `◦` `▪`, bars `▎`, task marks `○` `✓`, fold markers `▾` `▸`, panel stations `●` `○`, link caps `▐` `▌` and the link mark `↗`, the edges `▄` `▀` of a diagram tile, the image marker `■`, superscript footnote numbers |
+| `ascii` | Plain ASCII only: tables and frames from `+` and `-`, `-` `*` `+` bullets, `[ ]` and `[x]` tasks, `>` and `v` markers, `*` and `o` stations, links on a padded band that ends in `>`, `[1]` footnotes, and Mermaid diagrams drawn in ASCII with outlined boxes. For fonts without box drawing, serial consoles and logs |
 | `nerd` | The Unicode set plus Nerd Font icons: folder and Markdown file icons in the files panel, an image icon, GitHub-style icons on alerts, and rounded caps on links. Needs a patched [Nerd Font](https://www.nerdfonts.com) |
 
 ## Fonts
@@ -164,6 +164,7 @@ Every token a theme sets, in the order `mido-dark.toml` lists them. A theme with
 | `math` | Inline and block math |
 | `label_bg` | Key side of a front matter or badge chip |
 | `label_value_bg` | Value side of a front matter chip |
+| `node_bg` | The fill of a box in a diagram |
 
 ## Syntax themes
 

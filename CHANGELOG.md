@@ -2,6 +2,19 @@
 
 All notable changes to mido are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow semver. Before 1.0, a minor release may change keys or configuration.
 
+## [Unreleased]
+
+### Added
+
+- Themes have a `node_bg` token for the fill of a box in a diagram. A theme file that stands alone and does not set it uses its `label_bg`.
+- mido-core: `mermaid::Look` says how a diagram's boxes are drawn, and `mermaid::render` takes one where it took an ASCII flag. `mermaid::Kind` gains the parts of a tile, `Glyphs::tile_top` and `Glyphs::tile_bottom` are a tile's edges, and `Theme::node`, `Theme::node_rule` and `Theme::node_edge` paint it.
+
+### Changed
+
+- A box in a flowchart, sequence, class or state diagram is a tile instead of an outline: a solid block in `node_bg` with a half-block edge above and below it and its label in bold. A decision is a tile in the accent color, connectors are faint, and the text on a connector is italic. A class keeps its dividers as thin rules inside its tile and a subgraph keeps its frame. Without color, and with `glyphs = "ascii"`, boxes keep their outlines.
+- A connector in those diagrams that ran straight for several rows is drawn as one row, so a diagram is shorter.
+- A Mermaid diagram wider than the screen is made to fit instead of showing its source. A flowchart, class or state diagram draws with closer gaps, and failing that it turns: left to right becomes top down, and top down becomes left to right. A sequence diagram moves the labels too long for the space between its lifelines under the diagram, numbered, and leaves the number on the arrow. A diagram that fits no way still keeps its source.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

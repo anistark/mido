@@ -140,28 +140,58 @@ graph TD
 becomes this in the terminal:
 
 ```
-       ┌───────┐
-       │ Start │
-       └───────┘
+       ▄▄▄▄▄▄▄▄▄
+         Start
+       ▀▀▀▀▀▀▀▀▀
            │
            ▼
-      ┌────────┐
-      < Ready? >◄───────┐
-      └────────┘        │
+      ▄▄▄▄▄▄▄▄▄▄
+        Ready?  ◄───────┐
+      ▀▀▀▀▀▀▀▀▀▀        │
     ┌──┘  └─────┐       │
+    │           │       │
    yes         no       │
+    │           │       │
     ▼           ▼       │
- ╭────╮        ┌──────┐ │
- │ Go │        │ Wait │─┘
- ╰────╯        └──────┘
+ ▄▄▄▄▄▄        ▄▄▄▄▄▄▄▄ │
+   Go            Wait  ─┘
+ ▀▀▀▀▀▀        ▀▀▀▀▀▀▀▀
     │
     ▼
-╭──────╮
-│ Done │
-╰──────╯
+▄▄▄▄▄▄▄▄
+  Done
+▀▀▀▀▀▀▀▀
 ```
 
-Flowcharts, sequence, class and state diagrams go through mmdflux. Pie, gantt, mindmap, timeline, git graphs and a dozen other types go through mermaid-text. A diagram of a type neither crate handles, or one too wide for the measure, keeps its labelled source instead.
+Each box is a tile: a solid block in the theme's `node_bg` with a half-block edge above and below it, and its label in bold. A decision such as `Ready?` is a tile in the accent color. Connectors are faint with arrowheads in the accent color, and the text on a connector is italic. A connector that runs straight for several rows is drawn as one row, so a diagram stays short.
+
+A class keeps the rules between its name, its fields and its methods as thin lines inside its tile. The frame of a subgraph stays a line around the tiles in it. A sequence diagram draws its participants and its notes as tiles.
+
+A tile is made of color. Without color, and with `glyphs = "ascii"`, boxes keep the outlines the diagram crates draw.
+
+Flowcharts, sequence, class and state diagrams go through mmdflux, and those are the types that get tiles. Pie, gantt, mindmap, timeline, git graphs and a dozen other types go through mermaid-text and are shown as it draws them.
+
+A diagram wider than the measure is made to fit. A flowchart, class or state diagram first draws with closer gaps, and if that is not enough it turns: one written left to right is drawn top down, and one written top down is drawn left to right. A sequence diagram spaces its lifelines by its longest label, so the labels too long for the measure move under the diagram, numbered, and leave the number on the arrow:
+
+```
+▄▄▄▄▄▄▄▄           ▄▄▄▄▄▄▄▄▄▄          ▄▄▄▄▄▄▄▄▄▄
+  User               Viewer              Layout
+▀▀▀▀▀▀▀▀           ▀▀▀▀▀▀▀▀▀▀          ▀▀▀▀▀▀▀▀▀▀
+    │                   │                   │
+    │─1────────────────>│                   │
+    │                   │                   │
+    │                   │─2────────────────>│
+    │                   │                   │
+    │                   │<┄lines and links┄┄│
+    │                   │                   │
+    │<┄redraw┄┄┄┄┄┄┄┄┄┄┄│                   │
+    │                   │                   │
+
+ 1  press Enter on a folder in the directory tree
+ 2  lay out again with the fold and keep the selected link
+```
+
+A diagram that numbers its own messages with `autonumber` keeps those numbers in the list. A diagram of a type neither crate handles, or one that fits no way, keeps its labelled source instead.
 
 ## Front matter
 
