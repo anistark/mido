@@ -133,7 +133,7 @@ Internal planning notes go in `plan/`, which is gitignored along with `.claude/`
 
 ## Rendering
 
-The design is part of the product. `docs/rendering.md` says what each element looks like and is the reference for a user, and `src/render/theme.rs` says what color it takes.
+The design is part of the product. `docs/rendering.md` says what each element looks like and is the reference for a user, and `core/render/theme.rs` says what color it takes.
 
 - Every element has a treatment: H1 is a filled title chip, H2 a text-width underline, inline code sits padded on the code background, link text is a capped pill with its URL dimmed after it and `↗` when it leaves mido, a box in a Mermaid diagram is a filled tile, front matter and badges are two-tone label chips, an image alone in a paragraph becomes a picture and an inline one becomes `■ alt (path)`.
 - Wrapping is in-house. `wrap()` takes `Piece`s: text pieces break at spaces, atomic pieces never break, and adjacent atomic pieces form one unbreakable word, which is how a two-part chip stays together. Trailing spaces are trimmed unless they carry a background.
@@ -181,6 +181,7 @@ Both release recipes require `main` and a clean tree.
 
 - **`docs/` holds the public docs only.** The Markdown pages are the site, the bundled `mido docs`, and a mido project of their own, so they carry front matter and nothing site-only. Planning, drafts and research go in `plan/`.
 - **After adding a docs page, `touch build.rs`** so the bundle picks it up.
+- **`llms.txt` is generated.** `docs/llms.njk`, `llms-full.njk`, `markdown.njk` and `sitemap.njk` build `llms.txt`, `llms-full.txt`, a `.md` copy of every page and `sitemap.xml` from the pages themselves, so a new page needs only its `title`, `description` and `order`. The notes for scripts and agents at the top of `docs/llms.njk` are written by hand: update them when print mode, stdin or `mido docs` changes.
 - **The README is the showcase.** `tests/fixtures/readme.md` is a frozen copy so the real one can change freely. Do not sync them.
 
 ## Writing
@@ -204,7 +205,7 @@ Both release recipes require `main` and a clean tree.
 - **Tests must not read the developer's config.** The binary tests in `tests/docs.rs` run mido for real, so a personal `config.toml` could change what they print. Set `MIDO_CONFIG_DIR` to an empty folder when a test spawns the binary, and build `App` through `Settings::default()` in screen tests.
 - **The release check stays out of documents, pipes and tests.** `update::notice` runs only from `--version` with stdout on a terminal, so a script that reads the version, and a test that spawns the binary, never reach crates.io. `mido self update` runs a command only for an install it can place. Test both through `Install::of` and `latest` with a temporary folder, never by running the real update.
 - **Background detection writes to the terminal.** `config::detect_background` sends an OSC 11 query and reads the answer in raw mode, so it runs once in `main` before `ratatui::try_init`, and only when stdin and stdout are both a tty. Never call it from inside the TUI.
-- **`mido themes`, `mido docs`, `mido new` and `mido completions` are names, not subcommands.** A local path with that name wins over them. `new` and `completions` take their argument from the second positional, `Cli::file`.
+- **`mido themes`, `mido docs`, `mido new` and `mido completions` are names, not subcommands.** A local path with that name wins over them. `new`, `completions` and `docs` take their argument from the second positional, `Cli::file`. `mido docs <page>` is the exception to the path rule: with a page it always means the bundled docs.
 - **The changelog regex in `just publish-crate` is not escaped.** The dots in the version match any character, which has never mattered.
 - **syntect's Markdown grammar is far too slow to color the editor.** It costs about half a millisecond a line under fancy-regex, so a screen of source would miss a frame. `core/render/source.rs` styles the source from pulldown-cmark's offsets instead, which parses 5k lines in under a millisecond, and keeps syntect for fenced code, cached by language and body.
 - **The editor draws twice over.** The textarea widget lays out glyphs, wraps and scrolls with every style of its own set blank, then `TextAreaEditor::render` walks the painted rows through `screen_to_data` and sets each cell's style: theme, syntax runs, cursor line, selection, find hits. The real terminal cursor is placed with `Frame::set_cursor_position`, so screen snapshots do not show it, and tests read it from the backend.

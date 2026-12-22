@@ -1,0 +1,8 @@
+---
+permalink: /llms-full.txt
+eleventyExcludeFromCollections: true
+---
+{% for doc in collections.docs %}{% if doc.fileSlug not in ["contributing", "changelog"] -%}
+{{ doc | pageSource | safe }}
+
+{% endif %}{% endfor -%}

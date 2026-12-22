@@ -1,0 +1,27 @@
+---
+permalink: /llms.txt
+eleventyExcludeFromCollections: true
+---
+{%- macro entry(doc) -%}
+- [{{ doc.data.title | safe }}]({{ site.url }}{{ doc.url | markdownPath }}): {{ doc.data.description | safe }}
+{% endmacro -%}
+# {{ site.name }}
+
+> {{ site.tagline }} {{ site.description | safe }}
+
+mido {{ site.version }} is a command line program written in Rust. Install it with `cargo install mido`. The source is at {{ site.repo }}.
+
+Running mido from a script or an agent:
+
+- `mido FILE` opens a full-screen viewer only when stdout is a terminal. Into a pipe it prints the rendered document as plain text, with no escape codes, and exits.
+- `mido -` reads Markdown from stdin, `-w COLS` sets the width, and `-p` keeps the colors in a pipe.
+- `mido docs PAGE` prints one page of this documentation from the binary, with no network. The page names are the file names below without the changelog, such as `mido docs cli`. This needs a release after 0.8.0.
+- The editor needs a terminal, so `mido new FILE` fails in a pipe.
+
+## Docs
+
+{% for doc in collections.docs %}{% if doc.url != "/" and doc.fileSlug not in ["contributing", "changelog"] %}{{ entry(doc) }}{% endif %}{% endfor %}
+## Optional
+
+- [Full documentation]({{ site.url }}/llms-full.txt): Every page above in one file.
+{% for doc in collections.docs %}{% if doc.fileSlug in ["contributing", "changelog"] %}{{ entry(doc) }}{% endif %}{% endfor -%}

@@ -2,6 +2,17 @@
 
 All notable changes to mido are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow semver. Before 1.0, a minor release may change keys or configuration.
 
+## [Unreleased]
+
+### Added
+
+- `mido docs <page>` opens the bundled documentation on one page, as in `mido docs cli`, and prints that page into a pipe. It works next to a `docs` folder too.
+- The docs site has an `llms.txt` and an `llms-full.txt` for language models, every page as Markdown at its address with `.md` added, and a sitemap.
+
+### Fixed
+
+- A Markdown file that does not exist is reported as one that cannot be read when the output goes to a pipe or with `-p`, instead of "the editor needs a terminal".
+
 ## [0.8.0] - 2026-12-15
 
 ### Added

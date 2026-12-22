@@ -1,0 +1,9 @@
+---
+pagination:
+  data: collections.docs
+  size: 1
+  alias: doc
+permalink: "{{ doc.url | markdownPath }}"
+eleventyExcludeFromCollections: true
+---
+{{ doc | pageSource | safe }}

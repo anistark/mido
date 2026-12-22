@@ -91,6 +91,8 @@ The keymap in `src/app/keys.rs` drives the help overlay and the [Keys](keys.md) 
 
 The docs pages are plain Markdown plus front matter. A test renders each one in print mode and rejects template syntax or raw HTML, because the same files are bundled into the binary for `mido docs`. Another walks every relative link and `#anchor` across the docs, README, CONTRIBUTING and CHANGELOG and fails on one that does not land on a file or a heading. After adding a page, run `touch build.rs` once so the bundle picks it up.
 
+The site build also writes each page as Markdown next to its HTML, plus `llms.txt`, `llms-full.txt` and `sitemap.xml`, all from the front matter and text of the pages. A new page shows up in them by itself, listed under its `title` and `description`.
+
 ## Before you open a pull request
 
 - `just check` passes.

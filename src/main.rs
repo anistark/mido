@@ -43,9 +43,11 @@ fn main() -> Result<()> {
                 .take()
                 .context("mido new needs a file name, like mido new notes.md")?,
         );
-    } else if let Some(file) = &cli.file {
+    } else if let Some(file) = &cli.file
+        && cli.path.as_deref() != Some(Path::new("docs"))
+    {
         bail!(
-            "unexpected argument {}, a second path only goes with new or completions",
+            "unexpected argument {}, a second path only goes with docs, new or completions",
             file.display()
         );
     }
@@ -93,10 +95,11 @@ fn main() -> Result<()> {
 
     let source = source(&cli, &config)?;
     let missing = matches!(&source, Source::File(path) if !path.exists());
-    let editing = creating || (missing && is_markdown(cli.path.as_deref(), &config));
-    if editing && (cli.print || !io::stdout().is_terminal()) {
+    let printing = cli.print || !io::stdout().is_terminal();
+    if creating && printing {
         bail!("the editor needs a terminal");
     }
+    let editing = creating || (missing && !printing && is_markdown(cli.path.as_deref(), &config));
     let text = if editing && missing {
         Ok(Default::default())
     } else {
@@ -131,7 +134,6 @@ fn main() -> Result<()> {
             .unwrap_or_default(),
         Source::Stdin => "stdin".to_string(),
     };
-    let printing = cli.print || !interactive;
     if text.lossy || !printing {
         warnings.extend(text.notice(&name));
     }
@@ -229,9 +231,14 @@ fn source(cli: &Cli, config: &Config) -> Result<Source> {
     };
     match &cli.path {
         Some(path) if path == Path::new("-") => Ok(Source::Stdin),
-        Some(path) if path == Path::new("docs") && !path.exists() => {
+        Some(path) if path == Path::new("docs") && (cli.file.is_some() || !path.exists()) => {
+            let page = cli.file.as_deref().map(docs_page).transpose()?;
             let root = mido::docs::extract().context("cannot unpack the bundled documentation")?;
-            Ok(project(&root))
+            let mut source = project(&root);
+            if let (Some(page), Source::Project { file, .. }) = (page, &mut source) {
+                *file = Some(page);
+            }
+            Ok(source)
         }
         Some(path) if path.is_dir() => Ok(project(path)),
         Some(path) => Ok(Source::File(path.clone())),
@@ -250,6 +257,21 @@ fn source(cli: &Cli, config: &Config) -> Result<Source> {
             }
             Ok(source)
         }
+    }
+}
+
+/// The file of a bundled page, named with or without its extension.
+fn docs_page(name: &Path) -> Result<PathBuf> {
+    let known = || mido::docs::pages().filter_map(|page| page.strip_suffix(".md"));
+    let wanted = name.to_string_lossy().to_lowercase();
+    let wanted = wanted.strip_suffix(".md").unwrap_or(&wanted);
+    match known().find(|page| *page == wanted) {
+        Some(page) => Ok(PathBuf::from(format!("{page}.md"))),
+        None => bail!(
+            "no page `{}` in the bundled documentation, expected one of: {}",
+            name.display(),
+            known().collect::<Vec<_>>().join(", ")
+        ),
     }
 }
 

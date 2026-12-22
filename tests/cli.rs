@@ -82,3 +82,31 @@ fn self_update_runs_nothing_for_a_build_it_did_not_install() {
     assert!(!out.status.success());
     assert_eq!(stdout(&out), "");
 }
+
+#[test]
+fn docs_prints_one_bundled_page_by_name() {
+    for name in ["cli", "cli.md"] {
+        let out = mido(&["docs", name]);
+        assert!(out.status.success(), "mido docs {name}");
+        let text = stdout(&out);
+        assert!(text.contains("Command line"), "{text}");
+        assert!(!text.contains('\x1b'));
+    }
+    let out = mido(&["docs", "nope"]);
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(err.contains("no page `nope`"), "{err}");
+    assert!(err.contains("getting-started"), "{err}");
+}
+
+#[test]
+fn a_missing_file_in_a_pipe_is_reported_as_missing() {
+    for args in [&["no-such-file.md"][..], &["-p", "no-such-file.md"]] {
+        let out = mido(args);
+        assert!(!out.status.success());
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(err.contains("cannot read no-such-file.md"), "{err}");
+    }
+    let out = mido(&["new", "no-such-file.md"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("the editor needs a terminal"));
+}

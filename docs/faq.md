@@ -50,7 +50,7 @@ mido is built on crossterm, which supports Windows terminals. It has been develo
 
 ## Can I read the docs offline?
 
-Yes. `mido docs` opens this documentation from a copy bundled in the binary, so it works with no network and always matches the version you have installed. If the current directory has its own `docs` folder, that folder opens instead.
+Yes. `mido docs` opens this documentation from a copy bundled in the binary, so it works with no network and always matches the version you have installed. If the current directory has its own `docs` folder, that folder opens instead, and `mido docs <PAGE>` still opens a bundled page.
 
 ## Does mido use the network?
 

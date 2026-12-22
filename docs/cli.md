@@ -10,12 +10,13 @@ order: 2
 
 ```
 mido [OPTIONS] [PATH]
+mido docs [PAGE]
 mido new <FILE>
 mido completions <SHELL>
 mido self update
 ```
 
-`PATH` is a Markdown file, a folder, `-` for stdin, `docs` for the bundled documentation, or `themes` to list the themes. With no path, mido opens the current folder. A Markdown file that does not exist yet opens in the [editor](editing.md) and is created on the first save, and `mido new <FILE>` does the same for any name.
+`PATH` is a Markdown file, a folder, `-` for stdin, `docs` for the bundled documentation, or `themes` to list the themes. With no path, mido opens the current folder. A Markdown file that does not exist yet opens in the [editor](editing.md) and is created on the first save, unless the output goes to a pipe, where a missing file is an error, and `mido new <FILE>` does the same for any name.
 
 ## Options
 
@@ -43,6 +44,7 @@ mido -w 80 notes.md     # cap the width at 80 columns
 mido -t nord notes.md   # read in the Nord theme
 mido themes             # list the themes with a swatch of each
 mido docs               # read this documentation offline
+mido docs themes        # open it on one page
 mido new notes.md       # start a new file in the editor
 mido completions zsh    # print zsh completions
 mido self update        # install the newest release
@@ -93,6 +95,14 @@ mido README.md > out.txt
 ## Bundled documentation
 
 `mido docs` opens this documentation in project mode with no network, unpacked from the binary into a temporary folder. A file or folder called `docs` in the current directory always wins, so inside a project with its own docs folder `mido docs` opens that folder, exactly like `mido docs/`.
+
+`mido docs <PAGE>` opens one page by its file name, such as `mido docs cli` or `mido docs getting-started`, and always means the bundled copy, even next to a `docs` folder. Into a pipe it prints that page as plain text, so a script or a coding agent can read the documentation of the version it is running:
+
+```sh
+mido docs configuration | cat
+```
+
+The same pages are online as Markdown: add `.md` to a page's address, as in <https://anistark.github.io/mido/cli.md>. [llms.txt](https://anistark.github.io/mido/llms.txt) lists them for language models, and [llms-full.txt](https://anistark.github.io/mido/llms-full.txt) holds the guide in one file.
 
 ## Man page
 

@@ -5,6 +5,7 @@ import markdownItAnchor from "markdown-it-anchor";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
+import site from "./_data/site.js";
 
 const icons = { github: FaGithub, x: FaXTwitter };
 
@@ -21,6 +22,14 @@ const pageHref = (href) => {
   const [, name, hash = ""] = m;
   if (name === "index") return `/${hash}`;
   return `/${name.toLowerCase()}/${hash}`;
+};
+
+const markdownPath = (url) => (url === "/" ? "/index.md" : `${url.replace(/\/$/, "")}.md`);
+
+const pageSource = (page) => {
+  const text = page.fileSlug === "changelog" ? `# Changelog\n\n${page.data.changelog.trimStart()}` : page.rawInput;
+  const link = /\]\((?:\.\.\/|docs\/)?([\w-]+)\.md(#[^)]*)?\)/g;
+  return text.trim().replace(link, (_, name, hash = "") => `](${site.url}/${name.toLowerCase()}.md${hash})`);
 };
 
 export default function (eleventyConfig) {
@@ -56,6 +65,9 @@ export default function (eleventyConfig) {
   );
 
   eleventyConfig.addFilter("markdown", (text) => md.render(text || ""));
+
+  eleventyConfig.addFilter("markdownPath", markdownPath);
+  eleventyConfig.addFilter("pageSource", pageSource);
 
   eleventyConfig.addShortcode("icon", (name, size = 18) =>
     renderToStaticMarkup(createElement(icons[name], { size, "aria-hidden": true, focusable: false })),

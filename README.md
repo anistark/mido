@@ -43,7 +43,7 @@ mido self update        # install the newest release, the way this one was insta
 
 Press `e` to edit the file in place: the Markdown source, colored with the theme, with lists that continue on `Enter`, tasks that toggle with `Ctrl-t`, and `Ctrl-s` to save. `Esc` goes back to reading. `v` puts a live preview beside the source, scrolling along with it.
 
-The full documentation is at [anistark.github.io/mido](https://anistark.github.io/mido).
+The full documentation is at [anistark.github.io/mido](https://anistark.github.io/mido), with an [llms.txt](https://anistark.github.io/mido/llms.txt) for language models.
 
 Piping without `-p` prints plain text, so `mido file.md > out.txt` never leaks escape codes.
 

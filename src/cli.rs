@@ -24,7 +24,7 @@ pub struct Cli {
     /// Markdown file or folder to read, - for stdin, docs for the bundled documentation, themes to list the themes, new to create a file, completions to print shell completions, or self update to install the newest release
     pub path: Option<PathBuf>,
 
-    /// With new, the Markdown file to create and open in the editor. With completions, the shell: bash, zsh, fish, elvish or powershell. With self, update
+    /// With docs, the page to open, such as cli or themes. With new, the Markdown file to create and open in the editor. With completions, the shell: bash, zsh, fish, elvish or powershell. With self, update
     #[arg(value_name = "FILE")]
     pub file: Option<PathBuf>,
 
