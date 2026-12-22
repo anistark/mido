@@ -15,7 +15,7 @@ Running mido from a script or an agent:
 
 - `mido FILE` opens a full-screen viewer only when stdout is a terminal. Into a pipe it prints the rendered document as plain text, with no escape codes, and exits.
 - `mido -` reads Markdown from stdin, `-w COLS` sets the width, and `-p` keeps the colors in a pipe.
-- `mido docs PAGE` prints one page of this documentation from the binary, with no network. The page names are the file names below without the changelog, such as `mido docs cli`. This needs a release after 0.8.0.
+- `mido docs PAGE` prints one page of this documentation from the binary, with no network. The page names are the file names below without the changelog, such as `mido docs cli`. This needs mido 0.8.1 or newer.
 - The editor needs a terminal, so `mido new FILE` fails in a pipe.
 
 ## Docs
