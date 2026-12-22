@@ -8,6 +8,7 @@ All notable changes to mido are recorded here. The format follows [Keep a Change
 
 - `mido docs <page>` opens the bundled documentation on one page, as in `mido docs cli`, and prints that page into a pipe. It works next to a `docs` folder too.
 - The docs site has an `llms.txt` and an `llms-full.txt` for language models, every page as Markdown at its address with `.md` added, and a sitemap.
+- mido-core: a README that is also its documentation on docs.rs, and an example, `outline`, that prints a file with its headings and links.
 
 ### Fixed
 

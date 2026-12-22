@@ -25,7 +25,7 @@ just check
 
 One pipeline, two outputs. Every stage is a plain function, so each can be tested on its own.
 
-The repository is a Cargo workspace of two crates. `crates/mido-core` holds parse, the document model, layout, the themes and the glyph tiers, with no terminal dependency beyond ratatui-core's style and text types, so another tool can embed the renderer. The `mido` binary at the root holds the viewer, the config, print mode and the project scan, and re-exports the core as `mido::markdown` and `mido::render`. Paths below that start with `core/` are under `crates/mido-core/src/`.
+The repository is a Cargo workspace of two crates. `crates/mido-core` holds parse, the document model, layout, the themes and the glyph tiers, with no terminal dependency beyond ratatui-core's style and text types, so another tool can embed the renderer. Its [README](https://github.com/anistark/mido/blob/main/crates/mido-core/README.md) shows how, and `cargo run -p mido-core --example outline -- README.md` runs its example. The `mido` binary at the root holds the viewer, the config, print mode and the project scan, and re-exports the core as `mido::markdown` and `mido::render`. Paths below that start with `core/` are under `crates/mido-core/src/`.
 
 ```
 source text

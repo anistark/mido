@@ -182,6 +182,7 @@ Both release recipes require `main` and a clean tree.
 - **`docs/` holds the public docs only.** The Markdown pages are the site, the bundled `mido docs`, and a mido project of their own, so they carry front matter and nothing site-only. Planning, drafts and research go in `plan/`.
 - **After adding a docs page, `touch build.rs`** so the bundle picks it up.
 - **`llms.txt` is generated.** `docs/llms.njk`, `llms-full.njk`, `markdown.njk` and `sitemap.njk` build `llms.txt`, `llms-full.txt`, a `.md` copy of every page and `sitemap.xml` from the pages themselves, so a new page needs only its `title`, `description` and `order`. The notes for scripts and agents at the top of `docs/llms.njk` are written by hand: update them when print mode, stdin or `mido docs` changes.
+- **`crates/mido-core/README.md` is the crate documentation too.** `lib.rs` includes it, so its Rust blocks run as doctests, and it shows on crates.io and docs.rs. Its links must be absolute. A change to the public API updates it and `examples/outline.rs`.
 - **The README is the showcase.** `tests/fixtures/readme.md` is a frozen copy so the real one can change freely. Do not sync them.
 
 ## Writing
