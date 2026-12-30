@@ -205,6 +205,8 @@ pub enum BlockKind {
     },
     BlockQuote {
         alert: Option<Alert>,
+        /// The heading of an alert that names its own, in place of the kind's label.
+        title: Option<String>,
         blocks: Vec<Block>,
     },
     List(List),

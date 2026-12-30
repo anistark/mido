@@ -25,7 +25,14 @@ fn render(name: &str, width: usize) -> Vec<String> {
 #[test]
 fn snapshots_at_60_columns() {
     for name in [
-        "basic", "lists", "tables", "quotes", "code", "rich", "trees",
+        "basic",
+        "lists",
+        "tables",
+        "quotes",
+        "code",
+        "rich",
+        "trees",
+        "containers",
     ] {
         insta::assert_snapshot!(name, render(name, 60).join("\n"));
     }

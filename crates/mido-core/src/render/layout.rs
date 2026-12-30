@@ -332,7 +332,11 @@ impl Renderer<'_> {
                 code,
                 line_starts,
             } => self.code_block(lang.as_deref(), code, line_starts),
-            BlockKind::BlockQuote { alert, blocks } => self.quote(*alert, blocks),
+            BlockKind::BlockQuote {
+                alert,
+                title,
+                blocks,
+            } => self.quote(*alert, title.as_deref(), blocks),
             BlockKind::List(list) => self.list(list),
             BlockKind::DefinitionList(defs) => self.definitions(defs),
             BlockKind::Table(table) => self.table(table),
@@ -948,7 +952,7 @@ impl Renderer<'_> {
         }
     }
 
-    fn quote(&mut self, alert: Option<Alert>, blocks: &[Block]) {
+    fn quote(&mut self, alert: Option<Alert>, title: Option<&str>, blocks: &[Block]) {
         let base = self.base;
         let tight = self.tight;
         match alert {
@@ -957,10 +961,12 @@ impl Renderer<'_> {
                     self.theme.glyphs.bar,
                     self.theme.alert_bar(kind),
                 ));
-                self.emit(vec![Span::styled(
-                    format!("{} {}", self.theme.glyphs.alert(kind), kind.label()),
-                    self.theme.alert_title(kind),
-                )]);
+                let icon = self.theme.glyphs.alert(kind);
+                let label = title.unwrap_or(kind.label());
+                let heading = Piece::text(format!("{icon} {label}"), self.theme.alert_title(kind));
+                for line in wrap(&[heading], self.avail()) {
+                    self.emit_line(line);
+                }
                 self.base = self.theme.text();
             }
             None => {

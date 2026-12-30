@@ -1,6 +1,7 @@
 //! Styles for Markdown source as the editor shows it: the syntax colored with the theme's
 //! tokens, from pulldown-cmark's offsets, and fenced code through syntect.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -11,7 +12,7 @@ use ratatui_core::text::Span;
 
 use super::syntax;
 use super::theme::Theme;
-use crate::markdown::options;
+use crate::markdown::{hide_containers, options, show_containers};
 
 /// A style over a byte range of one line. Later runs patch earlier ones.
 #[derive(Debug, Clone, PartialEq)]
@@ -46,7 +47,12 @@ impl SourceHighlighter {
         let mut used = HashMap::new();
         let mut lists: Vec<usize> = Vec::new();
         let mut code: Option<(Option<String>, Option<usize>, String)> = None;
-        for (event, range) in Parser::new_ext(&text, options()).into_offset_iter() {
+        let source = hide_containers(&text);
+        let has_containers = matches!(source, Cow::Owned(_));
+        for (mut event, range) in Parser::new_ext(&source, options()).into_offset_iter() {
+            if has_containers {
+                event = show_containers(event);
+            }
             match event {
                 Event::Start(tag) => match tag {
                     Tag::Heading { level, .. } => out.heading(range, level as u8, theme),
@@ -341,6 +347,15 @@ mod tests {
         runs.iter()
             .filter(|r| r.range.contains(&byte))
             .fold(Style::new(), |acc, r| acc.patch(r.style))
+    }
+
+    #[test]
+    fn a_container_line_is_not_a_definition() {
+        let (runs, theme) = runs("Term\n: Meaning\n\n:::note\nbody\n:::");
+        assert_eq!(style_at(&runs[1], 0).fg, theme.list_marker().fg);
+        for line in [3, 5] {
+            assert_eq!(style_at(&runs[line], 0), Style::new(), "line {line}");
+        }
     }
 
     #[test]

@@ -52,17 +52,16 @@ fn main() -> Result<()> {
         );
     }
     if cli.version {
-        println!("{BANNER}");
+        let mut text = format!("{BANNER}\n");
         if io::stdout().is_terminal()
             && let Some(line) = mido::update::notice()
         {
-            println!("{line}");
+            text += &format!("{line}\n");
         }
-        return Ok(());
+        return printed(io::stdout().lock().write_all(text.as_bytes()));
     }
     if cli.man {
-        io::stdout().lock().write_all(MAN_PAGE.as_bytes())?;
-        return Ok(());
+        return printed(io::stdout().lock().write_all(MAN_PAGE.as_bytes()));
     }
     let listing_themes = cli
         .path
@@ -90,7 +89,7 @@ fn main() -> Result<()> {
         } else {
             ColorMode::Mono
         };
-        return mido::themes::list(&config, mode, &mut io::stdout().lock()).map_err(Into::into);
+        return printed(mido::themes::list(&config, mode, &mut io::stdout().lock()));
     }
 
     let source = source(&cli, &config)?;
@@ -173,14 +172,13 @@ fn main() -> Result<()> {
                 .and_then(|f| project.absolute(f).parent().map(Path::to_path_buf)),
             Source::Stdin => None,
         };
-        return ansi::write(
+        return printed(ansi::write(
             &out.lines,
             &out.links,
             &mut io::stdout().lock(),
             color,
             |link| hyperlink(link, base.as_deref()),
-        )
-        .map_err(Into::into);
+        ));
     }
 
     let keymap = Keymap::with_overrides(&config.keys).map_err(|e| {
@@ -304,8 +302,18 @@ fn completions(shell: Option<&Path>) -> Result<()> {
     let shell: Shell = name
         .parse()
         .map_err(|_| anyhow::anyhow!("unknown shell `{name}`, expected {SHELLS}"))?;
-    clap_complete::generate(shell, &mut Cli::command(), "mido", &mut io::stdout().lock());
-    Ok(())
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut Cli::command(), "mido", &mut script);
+    printed(io::stdout().lock().write_all(&script))
+}
+
+/// The result of writing to stdout, where a reader that stops early, as `head` does, is a
+/// normal end and not an error.
+fn printed(result: io::Result<()>) -> Result<()> {
+    match result {
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result.map_err(Into::into),
+    }
 }
 
 fn self_command(command: Option<&Path>) -> Result<()> {

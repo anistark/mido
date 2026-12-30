@@ -1,18 +1,47 @@
 use std::process::{Command, Output};
 
+fn command(args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mido"));
+    command
+        .args(args)
+        .env("COLORTERM", "truecolor")
+        .env_remove("NO_COLOR");
+    command
+}
+
 fn mido(args: &[&str]) -> Output {
     let config = tempfile::tempdir().unwrap();
-    Command::new(env!("CARGO_BIN_EXE_mido"))
-        .args(args)
+    command(args)
         .env("MIDO_CONFIG_DIR", config.path())
-        .env("COLORTERM", "truecolor")
-        .env_remove("NO_COLOR")
         .output()
         .unwrap()
 }
 
 fn stdout(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn a_reader_that_stops_early_is_not_an_error() {
+    let config = tempfile::tempdir().unwrap();
+    for args in [
+        &["-p", "README.md"][..],
+        &["README.md"],
+        &["themes"],
+        &["completions", "bash"],
+        &["--man"],
+        &["--version"],
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let out = command(args)
+            .env("MIDO_CONFIG_DIR", config.path())
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {:?}", out.status);
+        assert_eq!(String::from_utf8_lossy(&out.stderr), "", "{args:?}");
+    }
 }
 
 #[test]

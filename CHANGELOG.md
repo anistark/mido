@@ -2,6 +2,22 @@
 
 All notable changes to mido are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow semver. Before 1.0, a minor release may change keys or configuration.
 
+## [Unreleased]
+
+### Added
+
+- The `:::note` containers of Docusaurus and VitePress are drawn as alerts: `note`, `info`, `details`, `tip`, `important`, `warning`, `caution` and `danger`, with a title of their own when they have one. They nest, and work inside lists and quotes.
+- mido-core: `BlockKind::BlockQuote` has a `title`, the heading of an alert that names its own.
+
+### Fixed
+
+- Output into a reader that stops early, as in `mido README.md | head`, ends quietly instead of with "Broken pipe" and a failing exit status. The same goes for `mido themes`, `mido completions`, `--man` and `--version`.
+- The `:::` lines of any other container, as in `:::columns`, show as they are written, each on its own line. They were read as definitions, which dropped a colon and ran the lines into the text around them.
+
+### Security
+
+- `pulldown-cmark` 0.13.6 fixes two ways a crafted document could make parsing its wikilinks take extremely long (RUSTSEC-2026-0414 and RUSTSEC-2026-0433), and `serde_json` 1.0.157 fixes three advisories (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659).
+
 ## [0.8.1] - 2026-12-22
 
 ### Added

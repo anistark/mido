@@ -61,7 +61,7 @@ In the split the preview is the same reader on the same `Layout`, fed by `Previe
 | `src/text.rs` | Reading a file as text: UTF-8, UTF-16 with a byte order mark both ways, lossy UTF-8 with a flag, NUL bytes refused as binary |
 | `src/themes.rs` | `mido themes`: the list with swatches |
 | `src/update.rs` | The newest release from the crates.io index, kept for a day in the user cache folder, and `mido self update`: how this mido was installed, read from where the binary sits, and the command that updates it |
-| `core/markdown/` | `parse.rs` builds the tree from pulldown-cmark events, `document.rs` is the data model plus front matter fields, `slug.rs` makes GitHub-compatible anchors |
+| `core/markdown/` | `parse.rs` builds the tree from pulldown-cmark events, `document.rs` is the data model plus front matter fields, `container.rs` reads `:::` containers, `slug.rs` makes GitHub-compatible anchors |
 | `core/render/layout.rs` | `Document` to styled lines at a width, with the heading, link, image and source indices |
 | `core/render/wrap.rs` | Styled word wrap over `Piece`s that never splits a style run |
 | `core/render/theme.rs`, `core/render/themes/` | The `tokens!` list, theme files in TOML with `schema = 1`, palette and `extends`, the twelve built-in themes, truecolor, 256-color and mono tiers, the syntect theme per mido theme |
@@ -197,6 +197,7 @@ Both release recipes require `main` and a clean tree.
 - **A link wrapping only a badge shows no URL.** Ordinary links append ` (url)`. A badge chip carries the link on the chip instead, and `]` then `Enter` still follows it.
 - **Badges are not images.** `image_urls()` skips them so nothing tries to decode an SVG, and `badge_urls()` finds them anywhere in the document, headings and table cells included. Static shields badges read label, value and color from the URL and need no network.
 - **`sole_image` decides what becomes a picture.** An image alone in a paragraph, whitespace aside, reserves rows and is painted. Anything else is a placeholder. Sizes come from a picker query at startup, so with no graphics protocol every image is a placeholder and the layout has no image slots.
+- **`:::` lines are changed before pulldown-cmark sees them.** It has no containers and reads the lines as definitions. `core/markdown/container.rs` turns a pair that names an alert into two `***` rules, which the builder takes as the start and end of the alert, and swaps the first colon of any other `:::` line for a one-byte control character that is put back in each event. Offsets hold because lengths do. Anything that runs the parser itself, as `core/render/source.rs` does, needs `hide_containers` and `show_containers`.
 - **Front matter values are parsed by hand.** `FrontMatter::fields()` handles scalars, quoted strings, inline and block lists, block scalars and one level of nesting as dotted keys for YAML, and tables and arrays for TOML. It is not a YAML parser, and anything stranger shows in the card under `m`.
 - **`just demo` needs VHS 0.11.0.** 0.12.0 writes no output.
 - **`.gitattributes` forces LF on every platform.** `docs/keys.md` is compared byte for byte with the keymap, and Windows checkouts used to fail on CRLF.

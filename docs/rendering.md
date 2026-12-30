@@ -49,6 +49,28 @@ GitHub alerts are blockquotes that start with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]
 
 A term on its own line followed by lines starting with `: ` renders the term in bold and each definition indented beneath it.
 
+## Containers
+
+The `:::` blocks that Docusaurus and VitePress write are drawn as [alerts](#blockquotes-and-alerts):
+
+```markdown
+:::tip[Read this first]
+Any Markdown goes here.
+:::
+```
+
+| Kind | Drawn as |
+| --- | --- |
+| `note`, `info`, `details` | A note, labelled Note, Info or Details |
+| `tip` | A tip |
+| `important` | Important |
+| `warning` | A warning |
+| `caution`, `danger` | Caution, labelled Caution or Danger |
+
+A title, as `:::tip[Title]` or `::: tip Title`, takes the place of the label, and attributes in braces after it are left out. `details` is always open. Containers nest, inside each other and in lists and quotes, with more colons on the outer one or the same number.
+
+Any other kind, such as `:::columns` or Pandoc's `::: {.note}`, and a container that is never closed, is shown as source: its `:::` lines stay as written, each on its own line, and the Markdown between them renders as usual.
+
 ## Images
 
 An image on its own line is drawn in the terminal. mido queries the terminal for a graphics protocol at startup and uses Kitty, iTerm2 or Sixel when one answers, falling back to half-block characters everywhere else, including over SSH and inside tmux. The picture is scaled to the measure, at most 40 rows tall, and the alt text becomes a caption under it. `i` hides and shows images, and the notice names the protocol in use.
@@ -219,4 +241,5 @@ A YAML (`---`) or TOML (`+++`) block at the top of a file is kept out of the tex
 | Math | Fallback, shown as styled source |
 | Front matter | Rendered as labels, `m` opens the card |
 | Raw HTML | Fallback, shown as faint source |
+| `:::` containers | Rendered as alerts for the known kinds, source otherwise. GitHub shows them as text |
 | Thematic breaks | Rendered |

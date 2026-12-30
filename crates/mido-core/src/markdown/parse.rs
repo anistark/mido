@@ -5,15 +5,27 @@ use pulldown_cmark::{
     Options, Parser, Tag,
 };
 
+use super::container::{Containers, Mark};
 use super::document::*;
 
 /// Parses Markdown into a `Document`. A leading byte order mark is skipped, so it does not
 /// hide a first heading or front matter, and every offset still counts it.
 pub fn parse(text: &str) -> Document {
     let bom = if text.starts_with('\u{feff}') { 3 } else { 0 };
+    let containers = Containers::find(&text[bom..]);
     let mut builder = Builder::new();
-    for (event, range) in Parser::new_ext(&text[bom..], options()).into_offset_iter() {
-        builder.event(event, range.start + bom..range.end + bom);
+    for (mut event, range) in Parser::new_ext(&containers.source, options()).into_offset_iter() {
+        let span = range.start + bom..range.end + bom;
+        if !containers.is_empty() {
+            if matches!(event, Event::Rule)
+                && let Some(mark) = containers.mark(range.start)
+            {
+                builder.container(mark, span);
+                continue;
+            }
+            event = containers.show(event, &range);
+        }
+        builder.event(event, span);
     }
     builder.finish()
 }
@@ -48,6 +60,12 @@ enum Node {
     BlockQuote {
         alert: Option<Alert>,
         blocks: Vec<Block>,
+    },
+    Container {
+        alert: Alert,
+        title: Option<String>,
+        blocks: Vec<Block>,
+        pending: Vec<Inline>,
     },
     List(List),
     Item {
@@ -276,14 +294,63 @@ impl Builder {
         self.push(node, pos);
     }
 
+    /// Opens or closes a `:::` container. One that opened inside a list item or a quote
+    /// ended with it, and its closing line is then shown as source.
+    fn container(&mut self, mark: &Mark, span: Range<usize>) {
+        match mark {
+            Mark::Open { alert, title } => {
+                self.flush_item(span.start);
+                let node = Node::Container {
+                    alert: *alert,
+                    title: title.clone(),
+                    blocks: Vec::new(),
+                    pending: Vec::new(),
+                };
+                self.push(node, span.start);
+            }
+            Mark::Close if matches!(self.top(), Some(Node::Container { .. })) => {
+                self.end_container(span.end);
+            }
+            Mark::Close => {
+                let source = Inline::Text(":::".to_string());
+                self.block(BlockKind::Paragraph(vec![source]), span);
+            }
+        }
+    }
+
+    fn end_container(&mut self, pos: usize) {
+        self.flush_item(pos);
+        if let Some(Frame {
+            node:
+                Node::Container {
+                    alert,
+                    title,
+                    blocks,
+                    ..
+                },
+            start,
+        }) = self.stack.pop()
+        {
+            let kind = BlockKind::BlockQuote {
+                alert: Some(alert),
+                title,
+                blocks,
+            };
+            self.block(kind, start..pos);
+        }
+    }
+
     fn end_frame(&mut self, pos: usize) {
+        while matches!(self.top(), Some(Node::Container { .. })) {
+            self.end_container(pos);
+        }
         if self.stack.len() < 2 {
             return;
         }
         let Frame { node, start } = self.stack.pop().unwrap();
         let span = start..pos;
         match node {
-            Node::Root(_) => unreachable!(),
+            Node::Root(_) | Node::Container { .. } => unreachable!(),
             Node::Paragraph(content) => self.block(BlockKind::Paragraph(content), span),
             Node::Heading { level, content } => {
                 self.block(BlockKind::Heading { level, content }, span)
@@ -306,7 +373,12 @@ impl Builder {
                 );
             }
             Node::BlockQuote { alert, blocks } => {
-                self.block(BlockKind::BlockQuote { alert, blocks }, span)
+                let kind = BlockKind::BlockQuote {
+                    alert,
+                    title: None,
+                    blocks,
+                };
+                self.block(kind, span)
             }
             Node::List(list) => self.block(BlockKind::List(list), span),
             Node::DefList(definitions) => self.block(BlockKind::DefinitionList(definitions), span),
@@ -439,7 +511,9 @@ impl Builder {
                 | Node::WikiLink { content: c, .. }
                 | Node::DefTitle(c)
                 | Node::Image { alt: c, .. } => c,
-                Node::Item { pending, .. } | Node::DefDetail { pending, .. } => pending,
+                Node::Item { pending, .. }
+                | Node::DefDetail { pending, .. }
+                | Node::Container { pending, .. } => pending,
                 Node::Transparent => continue,
                 _ => return,
             };
@@ -465,7 +539,10 @@ impl Builder {
                 Node::Item {
                     blocks, pending, ..
                 }
-                | Node::DefDetail { blocks, pending } => {
+                | Node::DefDetail { blocks, pending }
+                | Node::Container {
+                    blocks, pending, ..
+                } => {
                     if !pending.is_empty() {
                         let span = frame.start..block.span.start;
                         blocks.push(Block {
@@ -487,7 +564,10 @@ impl Builder {
                 Node::Item {
                     blocks, pending, ..
                 }
-                | Node::DefDetail { blocks, pending },
+                | Node::DefDetail { blocks, pending }
+                | Node::Container {
+                    blocks, pending, ..
+                },
             start,
         }) = self.stack.last_mut()
             && !pending.is_empty()
@@ -706,7 +786,7 @@ mod tests {
         let doc = parse(
             "> [!WARNING]\n> Careful.\n\nSee [[Getting Started]] and $x^2$ :tada:\n\n$$\na = b\n$$\n",
         );
-        let BlockKind::BlockQuote { alert, blocks } = &doc.blocks[0].kind else {
+        let BlockKind::BlockQuote { alert, blocks, .. } = &doc.blocks[0].kind else {
             panic!()
         };
         assert_eq!(*alert, Some(Alert::Warning));
@@ -752,6 +832,167 @@ mod tests {
         assert_eq!(defs[1].details.len(), 1);
     }
 
+    fn alert_of(block: &Block) -> (Alert, Option<&str>, &[Block]) {
+        match &block.kind {
+            BlockKind::BlockQuote {
+                alert: Some(alert),
+                title,
+                blocks,
+            } => (*alert, title.as_deref(), blocks),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn paragraph(s: &str) -> BlockKind {
+        BlockKind::Paragraph(vec![text(s)])
+    }
+
+    #[test]
+    fn containers_become_alerts() {
+        let source = "\u{feff}Before\n:::note\nbody\n:::\nafter\n";
+        let doc = parse(source);
+        assert_eq!(doc.blocks[0].kind, paragraph("Before"));
+        let (alert, title, blocks) = alert_of(&doc.blocks[1]);
+        assert_eq!((alert, title), (Alert::Note, None));
+        assert_eq!(blocks[0].kind, paragraph("body"));
+        assert_eq!(&source[blocks[0].span.clone()], "body\n");
+        assert!(source[doc.blocks[1].span.clone()].starts_with(":::note\nbody\n:::"));
+        assert_eq!(doc.blocks[2].kind, paragraph("after"));
+
+        for (line, alert, title) in [
+            ("::: tip", Alert::Tip, None),
+            (":::info", Alert::Note, Some("Info")),
+            (":::danger Stop é", Alert::Caution, Some("Stop é")),
+            (
+                ":::Warning[Read **this**]{#id}",
+                Alert::Warning,
+                Some("Read this"),
+            ),
+            ("::: details Open me {open}", Alert::Note, Some("Open me")),
+            (":::important{.wide}", Alert::Important, None),
+        ] {
+            let doc = parse(&format!("{line}\r\n\r\nbody\r\n\r\n:::\r\n"));
+            assert_eq!(doc.blocks.len(), 1, "{line}");
+            let (got, got_title, blocks) = alert_of(&doc.blocks[0]);
+            assert_eq!((got, got_title), (alert, title), "{line}");
+            assert_eq!(blocks[0].kind, paragraph("body"), "{line}");
+        }
+    }
+
+    #[test]
+    fn containers_nest_and_hold_any_block() {
+        let doc = parse(
+            "::::note\n- a\n- b\n:::tip\n```\n:::\n```\n:::\n::::\n\n1. Step\n   :::warning\n   tight\n   :::\n2. Next\n\n> :::info\n> quoted\n> :::\n",
+        );
+        let (_, _, blocks) = alert_of(&doc.blocks[0]);
+        assert!(matches!(&blocks[0].kind, BlockKind::List(l) if l.items.len() == 2));
+        let (alert, _, inner) = alert_of(&blocks[1]);
+        assert_eq!(alert, Alert::Tip);
+        assert!(matches!(&inner[0].kind, BlockKind::CodeBlock { code, .. } if code == ":::"));
+
+        let BlockKind::List(list) = &doc.blocks[1].kind else {
+            panic!("{:?}", doc.blocks[1].kind)
+        };
+        assert_eq!(list.items.len(), 2);
+        assert_eq!(list.items[0].blocks[0].kind, paragraph("Step"));
+        let (alert, _, inner) = alert_of(&list.items[0].blocks[1]);
+        assert_eq!(alert, Alert::Warning);
+        assert_eq!(inner[0].kind, paragraph("tight"));
+
+        let BlockKind::BlockQuote {
+            alert: None,
+            blocks,
+            ..
+        } = &doc.blocks[2].kind
+        else {
+            panic!("{:?}", doc.blocks[2].kind)
+        };
+        assert_eq!(alert_of(&blocks[0]).1, Some("Info"));
+    }
+
+    #[test]
+    fn containers_nest_only_so_deep() {
+        let doc = parse(&format!(
+            "{}x\n{}",
+            ":::tip\n".repeat(40),
+            ":::\n".repeat(40)
+        ));
+        let mut blocks = doc.blocks.as_slice();
+        let mut depth = 0;
+        while matches!(blocks[0].kind, BlockKind::BlockQuote { .. }) {
+            blocks = alert_of(&blocks[0]).2;
+            depth += 1;
+        }
+        assert_eq!(depth, 32);
+        let BlockKind::Paragraph(content) = &blocks[0].kind else {
+            panic!("{:?}", blocks[0].kind)
+        };
+        assert_eq!(plain_text(content).matches(":::tip").count(), 8);
+        assert_eq!(plain_text(content).matches(":::").count(), 16);
+    }
+
+    #[test]
+    fn a_title_full_of_openings_does_not_recurse() {
+        let doc = parse(&format!("{}\nbody\n:::\n", "::: note ".repeat(20_000)));
+        assert_eq!(alert_of(&doc.blocks[0]).0, Alert::Note);
+    }
+
+    #[test]
+    fn other_containers_keep_their_source_lines() {
+        for source in [
+            ":::columns\nbody\n:::",
+            "::: {.callout-note}\nbody\n:::",
+            ":::note\nnever closed",
+            ":::\nnever opened",
+            ":::notes\nbody\n:::",
+        ] {
+            let doc = parse(source);
+            let BlockKind::Paragraph(content) = &doc.blocks[0].kind else {
+                panic!("{:?}", doc.blocks[0].kind)
+            };
+            let lines: Vec<String> = content
+                .split(|i| matches!(i, Inline::HardBreak(_)))
+                .map(plain_text)
+                .collect();
+            assert_eq!(lines.join("\n"), source);
+        }
+        let doc = parse(":::columns\n:::note\nbody\n:::\n:::\n");
+        assert_eq!(doc.blocks[0].kind, paragraph(":::columns"));
+        assert_eq!(alert_of(&doc.blocks[1]).0, Alert::Note);
+        assert_eq!(doc.blocks[2].kind, paragraph(":::"));
+    }
+
+    #[test]
+    fn a_container_cut_short_by_its_parent_loses_nothing() {
+        let doc = parse("- item\n\n  :::note\n  inside\n\noutside\n\n:::\n");
+        let BlockKind::List(list) = &doc.blocks[0].kind else {
+            panic!("{:?}", doc.blocks[0].kind)
+        };
+        let (_, _, blocks) = alert_of(&list.items[0].blocks[1]);
+        assert_eq!(blocks[0].kind, paragraph("inside"));
+        assert_eq!(doc.blocks[1].kind, paragraph("outside"));
+        assert_eq!(doc.blocks[2].kind, paragraph(":::"));
+    }
+
+    #[test]
+    fn containers_leave_the_rest_of_the_document_alone() {
+        let doc = parse(
+            "Term\n: Meaning\n\n:::note\n*body*\n:::\n\n```md\n:::tip\nx\n:::\n```\n\n`a\n:::b`\n\n***\n",
+        );
+        let BlockKind::DefinitionList(defs) = &doc.blocks[0].kind else {
+            panic!("{:?}", doc.blocks[0].kind)
+        };
+        assert_eq!(defs[0].term, vec![text("Term")]);
+        assert!(
+            matches!(&doc.blocks[2].kind, BlockKind::CodeBlock { code, .. } if code == ":::tip\nx\n:::")
+        );
+        assert_eq!(
+            doc.blocks[3].kind,
+            BlockKind::Paragraph(vec![Inline::Code("a :::b".into())])
+        );
+        assert_eq!(doc.blocks[4].kind, BlockKind::Rule);
+    }
+
     #[test]
     fn shortcodes_only_replace_known_emoji() {
         assert_eq!(emojify("at 10:30:45 :rocket: go"), "at 10:30:45 🚀 go");
@@ -765,6 +1006,7 @@ mod tests {
         let BlockKind::BlockQuote {
             alert: None,
             blocks,
+            ..
         } = &doc.blocks[0].kind
         else {
             panic!()

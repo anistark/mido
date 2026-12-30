@@ -1,0 +1,42 @@
+---
+source: tests/layout.rs
+expression: "render(name, 60).join(\"\\n\")"
+---
+ Containers 
+
+▎ ● Note
+▎ A short note, with bold text.
+
+Some prose above.
+
+▎ ▲ Warning
+▎ No blank line before this one.
+
+▎ ◊ A title of its own, long enough that it has to wrap onto
+▎ a second line
+▎ • one
+▎ • two
+
+▎ ■ Take care
+▎ ▎ rm -rf build                                          sh
+▎ 
+▎ ▎ ● Info
+▎ ▎ Nested in the one above.
+
+1. A step
+   ▎ ◆ Important
+   ▎ Inside a list item.
+
+▎ ▎ ■ Caution
+▎ ▎ Inside a quote.
+
+:::columns
+Not a kind of alert.
+:::
+
+Term
+    Still a definition.
+
+▎ :::note                                                 md
+▎ In a code block.                                          
+▎ :::
